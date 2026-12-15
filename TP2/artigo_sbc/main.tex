@@ -189,7 +189,7 @@ Organizamos a aplicação sistemática do framework \textit{PSP-UPPAAL} \cite{vo
 
 \input{figuras/fig_method_creation}
 
-\subsection{Fase 1: Refatoração Arquitetural dos Autômatos ($M_{\text{TP1}} \to M_{\text{TP2}}$)}
+\subsection{Fase 1: Arquitetura e Modelo Formal Refatorado (TP2)}
 \label{subsec:fase1}
 
 A especificação textual \texttt{LabSamplesNL} do repositório RoboMAX \cite{askarpour2021} define:
@@ -198,9 +198,9 @@ A especificação textual \texttt{LabSamplesNL} do repositório RoboMAX \cite{as
 ``Lab samples should be transported from patient floors to the laboratory. A nurse responsible for collecting a sample can request a delivery to the laboratory. Each sample before collection is identified with a barcode. The nurse inserts data about the sample in a track system. Samples are transported in secure locked drawers. In the laboratory, the sample can be picked by a robotic arm or laboratory personnel. Only authorized personnel or specific robots in specific locations should be able to open the locked drawers. The robotic arm picks up samples, scans the barcode in each sample, sorts, and loads the samples into the entry-module of the analysis machines. Information about where and when a given sample was picked should be logged securely. The time between sample collection and laboratory delivery should be tracked to be sure that it goes according to laboratory protocols.''
 \end{quote}
 
-\textbf{Escopo do Modelo ($M$) e Premissas Explícitas:} Para isolar o núcleo reativo-temporal do controlador laboratorial e assegurar observabilidade direta de estados para o catálogo \textit{PSP-UPPAAL} \cite{vogel2023}, adotaram-se quatro premissas explícitas (fora do escopo do modelo):
+\textbf{Escopo do Modelo ($M$) e Premissas Explícitas:} Enquanto o ciclo de coleta e solicitação de entrega (\texttt{collecting\_samples} $\to$ \texttt{requesting\_delivery}) é modelado explicitamente por \texttt{TrackSystem} e \texttt{Transport}, quatro premissas externas delimitam o escopo do controlador para assegurar observabilidade direta de estados no catálogo \textit{PSP-UPPAAL} \cite{vogel2023}:
 \begin{itemize}
-  \item \textbf{Enfermeira e código de barras:} a coleta, aplicação da etiqueta de código de barras, inserção inicial no sistema e solicitação de envio constituem pressupostos de entrada que disparam o início da missão (\texttt{SampleBox.locked}) e inicializam a contagem contínua do \textit{lifespan};
+  \item \textbf{Preparo pela enfermeira e código de barras:} a identificação física dos frascos com etiquetas de código de barras (\textit{BC}), o registro inicial dos metadados e o fechamento seguro da gaveta constituem pressupostos de entrada (sem um autômato dedicado para a enfermeira), habilitando o trancamento (\texttt{SampleBox.locked}) e a contagem contínua do \textit{lifespan} assim que \texttt{Transport} inicia a busca;
   \item \textbf{Autorização prévia dos agentes:} todos os agentes presentes na estação laboratorial (\texttt{RobotController} estacionário no laboratório e \texttt{HumanOperator}) são assumidos previamente autorizados, não exigindo guarda redundante de autorização durante a operação;
   \item \textbf{\textit{Logging} integrado:} o registro seguro de auditoria é executado de forma integrada ao software operacional dos agentes (\texttt{RobotController.unlockingAndLogging} e \texttt{HumanOperator.working}), dispensando um autômato dedicado exclusivamente ao log;
   \item \textbf{Presença humana não-determinística:} o operador humano alterna de forma não-determinística entre \texttt{away} e \texttt{present}; quando presente, pode assumir a caixa na estação ou deixá-la para retirada imediata pelo braço robótico (\texttt{pick\_up}).
@@ -226,7 +226,29 @@ A especificação textual \texttt{LabSamplesNL} do repositório RoboMAX \cite{as
 \end{tabular}
 \end{table}
 
-\textbf{Evolução Arquitetural dos Autômatos (Antes vs.\ Depois):} A Tabela~\ref{tab:evolucao_automatos} detalha exatamente como cada componente do modelo original ($M_{\text{TP1}}$, 4 autômatos) foi transformado para compor o modelo refatorado ($M_{\text{TP2}}$, 5 autômatos) compatível com os padrões de \cite{vogel2023}.
+\textbf{Os 5 Autômatos do Modelo Refatorado ($M_{\text{TP2}}$):} A rede NTA resultante é composta por cinco autômatos sincronizados com estados explicitamente monitoráveis (omitindo-se nos diagramas das Figuras~\ref{fig:samplebox}--\ref{fig:human}, por clareza visual, as pseudo-localidades \texttt{committed} de emissão \texttt{broadcast} da instrumentação \textit{PSP-UPPAAL}):
+
+\textbf{1. \texttt{SampleBox(id)} (\texttt{empty} $\to$ \texttt{locked} $\to$ \texttt{open} $\to$ \texttt{empty}, Figura~\ref{fig:samplebox}):} Modela o ciclo de vida da gaveta trancada ($id \in \{1, 2\}$). Ao deixar \texttt{empty}, sorteia o lote de $1\text{ a }4$ amostras (\texttt{draw\_box\_samples}), zera o relógio contínuo \texttt{elapsed\_time[id] := 0} e sincroniza \texttt{dispatch[id]!} ao entrar em \texttt{locked}. Destrancada pelo robô (\texttt{open\_box[id]?}) ou pelo operador humano (\texttt{human\_take?}), passa a \texttt{open}, onde cada carregamento \texttt{load\_sample[id]?} valida \texttt{elapsed\_time[id] <= next\_sample\_ttl(id)} ou sinaliza expiração (\texttt{protocol\_violation := true}). Ao esvaziar (\texttt{finish\_box[id]?} urgente ou \texttt{human\_done?}), limpa o lote e retorna a \texttt{empty}.
+
+\input{figuras/fig_samplebox}
+
+\textbf{2. \texttt{Transport(id)} (\texttt{idle} $\to$ \texttt{fetching\_samples} $\to$ \texttt{in\_transit} $\to$ \texttt{at\_lab}, Figura~\ref{fig:transport}):} Representa a coleta e o deslocamento físico da caixa, por uma esteira entre o andar clínico e o laboratório, ou por um robô transportador. Ao receber a solicitação \texttt{req\_delivery[id]?} de \texttt{TrackSystem}, transita de \texttt{idle} para \texttt{fetching\_samples} (\texttt{U}, habilitando \texttt{ready\_to\_dispatch[id] := true}). Acionado por \texttt{dispatch[id]?} quando a caixa é trancada, permanece em \texttt{in\_transit} durante $[2, 3]\,$u.t.\ (\texttt{elapsed\_time[id] <= 3}, guarda \texttt{>= 2}), entrega a caixa à estação via \texttt{arrive\_lab[id]!} ao alcançar \texttt{at\_lab} e retorna a \texttt{idle} após o encerramento do atendimento.
+
+\input{figuras/fig_transport}
+
+\textbf{3. \texttt{TrackSystem} (\texttt{idle} $\to$ \texttt{collecting\_samples} $\to$ \texttt{requesting\_delivery} $\to$ \texttt{box\_at\_station} $\to$ \texttt{station\_busy}, Figura~\ref{fig:tracksystem}):} Gerencia o ciclo completo de coleta, solicitação de entrega e recepção com fila física FIFO \texttt{fila[NBOXES]}. A partir de \texttt{idle}, seleciona uma caixa livre (\texttt{!box\_in\_pipeline[i]}) em \texttt{collecting\_samples} (\texttt{U}) e, ao transitar para \texttt{requesting\_delivery}, sincroniza \texttt{req\_delivery[collecting\_id]!} para mover \texttt{Transport} para \texttt{fetching\_samples} (podendo iniciar nova coleta concorrente enquanto aguarda chegadas). Ao receber \texttt{arrive\_lab[i]?}, enfileira a caixa e transita para o estado urgente \texttt{box\_at\_station} (\texttt{U}), de onde a caixa frontal (\texttt{active\_box}) é imediatamente retirada pelo robô (\texttt{pick\_up\_box!}) ou pelo humano presente (\texttt{human\_take!}), passando a \texttt{station\_busy}. Chegadas concorrentes são enfileiradas em auto-laço; ao liberar a estação (\texttt{release\_station?} ou \texttt{human\_done?}), \texttt{dequeue()} retorna a \texttt{idle} (\texttt{q\_size == 1}) ou imediatamente a \texttt{box\_at\_station} (\texttt{q\_size > 1}).
+
+\input{figuras/fig_tracksystem}
+
+\textbf{4. \texttt{RobotController} (\texttt{idle} $\to$ \texttt{pick\_up} $\to$ \texttt{unlockingAndLogging} $\to$ \texttt{scanning\_barcodes} $\to$ \texttt{sorting\_by\_lifetime} $\to$ \texttt{loading\_into\_analyzer} $\to$ \texttt{mission\_complete} $\to$ \texttt{idle}, Figura~\ref{fig:robot}):} Braço estacionário que retira diretamente a caixa disponível na estação em \texttt{pick\_up} (\texttt{U}, via \texttt{pick\_up\_box?}), destranca-a com registro integrado em \texttt{unlockingAndLogging} ($1\,$u.t.), lê os códigos de barras em \texttt{scanning\_barcodes} ($1\,$u.t.), ordena o lote em \texttt{sorting\_by\_lifetime} ($1\,$u.t., executando \textit{Insertion Sort} crescente por \textit{lifespan} quando \texttt{ENABLE\_SORTING = true} ou omitindo a ordenação quando \texttt{false}), carrega cada tubo em \texttt{loading\_into\_analyzer} ($[1, 2]\,$u.t./amostra) e conclui instantaneamente via canal urgente \texttt{finish\_box[active\_box]!} para \texttt{mission\_complete} (\texttt{C}), liberando a estação (\texttt{release\_station!}).
+
+\input{figuras/fig_robot}
+
+\textbf{5. \texttt{HumanOperator} (\texttt{away} $\leftrightarrow$ \texttt{present} $\to$ \texttt{working} $\to$ \texttt{present}, Figura~\ref{fig:human}):} Modela a presença opcional do técnico de laboratório com prevenção estrutural de ciclos de Zeno (\texttt{can\_toggle\_presence}) e atendimento manual com \textit{logging} integrado em \texttt{working} ($[1, 2]\,$u.t.).
+
+\input{figuras/fig_human}
+
+\textbf{Comparação Estrutural dos Autômatos (Antes vs.\ Depois):} Após definir os cinco autômatos do TP2, a Tabela~\ref{tab:evolucao_automatos} sintetiza como cada componente do modelo original ($M_{\text{TP1}}$, 4 autômatos) evoluiu para compor $M_{\text{TP2}}$.
 
 \begin{table}[htbp]
 \centering
@@ -249,34 +271,46 @@ A especificação textual \texttt{LabSamplesNL} do repositório RoboMAX \cite{as
 }
 \end{table}
 
-\textbf{Os 5 Autômatos do Modelo Refatorado ($M_{\text{TP2}}$):} A rede NTA resultante é composta por cinco autômatos sincronizados com estados explicitamente monitoráveis (omitindo-se nos diagramas das Figuras~\ref{fig:samplebox}--\ref{fig:human}, por clareza visual, as pseudo-localidades \texttt{committed} de emissão \texttt{broadcast} da instrumentação \textit{PSP-UPPAAL}):
-
-\textbf{1. \texttt{SampleBox(id)} (\texttt{empty} $\to$ \texttt{locked} $\to$ \texttt{open} $\to$ \texttt{empty}, Figura~\ref{fig:samplebox}):} Modela o ciclo de vida da gaveta trancada ($id \in \{1, 2\}$). Ao deixar \texttt{empty}, sorteia o lote de $1\text{ a }4$ amostras (\texttt{draw\_box\_samples}), zera o relógio contínuo \texttt{elapsed\_time[id] := 0} e sincroniza \texttt{dispatch[id]!} ao entrar em \texttt{locked}. Destrancada pelo robô (\texttt{open\_box[id]?}) ou pelo operador humano (\texttt{human\_take?}), passa a \texttt{open}, onde cada carregamento \texttt{load\_sample[id]?} valida \texttt{elapsed\_time[id] <= next\_sample\_ttl(id)} ou sinaliza expiração (\texttt{protocol\_violation := true}). Ao esvaziar (\texttt{finish\_box[id]?} urgente ou \texttt{human\_done?}), limpa o lote e retorna a \texttt{empty}.
-
-\input{figuras/fig_samplebox}
-
-\textbf{2. \texttt{Transport(id)} (\texttt{idle} $\to$ \texttt{fetching\_samples} $\to$ \texttt{in\_transit} $\to$ \texttt{at\_lab}, Figura~\ref{fig:transport}):} Representa a coleta e o deslocamento físico da caixa na esteira entre o andar clínico e o laboratório. Ao receber a solicitação \texttt{req\_delivery[id]?} de \texttt{TrackSystem}, transita de \texttt{idle} para \texttt{fetching\_samples} (\texttt{U}, habilitando \texttt{ready\_to\_dispatch[id] := true}). Acionado por \texttt{dispatch[id]?} quando a caixa é trancada, permanece em \texttt{in\_transit} durante $[2, 3]\,$u.t.\ (\texttt{elapsed\_time[id] <= 3}, guarda \texttt{>= 2}), entrega a caixa à estação via \texttt{arrive\_lab[id]!} ao alcançar \texttt{at\_lab} e retorna a \texttt{idle} após o encerramento do atendimento.
-
-\input{figuras/fig_transport}
-
-\textbf{3. \texttt{TrackSystem} (\texttt{idle} $\to$ \texttt{collecting\_samples} $\to$ \texttt{requesting\_delivery} $\to$ \texttt{box\_at\_station} $\to$ \texttt{station\_busy}, Figura~\ref{fig:tracksystem}):} Gerencia o ciclo completo de coleta, solicitação de entrega e recepção com fila física FIFO \texttt{fila[NBOXES]}. A partir de \texttt{idle}, seleciona uma caixa livre (\texttt{!box\_in\_pipeline[i]}) em \texttt{collecting\_samples} (\texttt{U}) e, ao transitar para \texttt{requesting\_delivery}, sincroniza \texttt{req\_delivery[collecting\_id]!} para mover \texttt{Transport} para \texttt{fetching\_samples} (podendo iniciar nova coleta concorrente enquanto aguarda chegadas). Ao receber \texttt{arrive\_lab[i]?}, enfileira a caixa e transita para o estado urgente \texttt{box\_at\_station} (\texttt{U}), de onde a caixa frontal (\texttt{active\_box}) é imediatamente retirada pelo robô (\texttt{pick\_up\_box!}) ou pelo humano presente (\texttt{human\_take!}), passando a \texttt{station\_busy}. Chegadas concorrentes são enfileiradas em auto-laço; ao liberar a estação (\texttt{release\_station?} ou \texttt{human\_done?}), \texttt{dequeue()} retorna a \texttt{idle} (\texttt{q\_size == 1}) ou imediatamente a \texttt{box\_at\_station} (\texttt{q\_size > 1}).
-
-\input{figuras/fig_tracksystem}
-
-\textbf{4. \texttt{RobotController} (\texttt{idle} $\to$ \texttt{pick\_up} $\to$ \texttt{unlockingAndLogging} $\to$ \texttt{scanning\_barcodes} $\to$ \texttt{sorting\_by\_lifetime} $\to$ \texttt{loading\_into\_analyzer} $\to$ \texttt{mission\_complete} $\to$ \texttt{idle}, Figura~\ref{fig:robot}):} Braço estacionário que retira diretamente a caixa disponível na estação em \texttt{pick\_up} (\texttt{U}, via \texttt{pick\_up\_box?}), destranca-a com registro integrado em \texttt{unlockingAndLogging} ($1\,$u.t.), lê os códigos de barras em \texttt{scanning\_barcodes} ($1\,$u.t.), ordena o lote em \texttt{sorting\_by\_lifetime} ($1\,$u.t., executando \textit{Insertion Sort} crescente por \textit{lifespan} quando \texttt{ENABLE\_SORTING = true} ou omitindo a ordenação quando \texttt{false}), carrega cada tubo em \texttt{loading\_into\_analyzer} ($[1, 2]\,$u.t./amostra) e conclui instantaneamente via canal urgente \texttt{finish\_box[active\_box]!} para \texttt{mission\_complete} (\texttt{C}), liberando a estação (\texttt{release\_station!}).
-
-\input{figuras/fig_robot}
-
-\textbf{5. \texttt{HumanOperator} (\texttt{away} $\leftrightarrow$ \texttt{present} $\to$ \texttt{working} $\to$ \texttt{present}, Figura~\ref{fig:human}):} Modela a presença opcional do técnico de laboratório com prevenção estrutural de ciclos de Zeno (\texttt{can\_toggle\_presence}) e atendimento manual com \textit{logging} integrado em \texttt{working} ($[1, 2]\,$u.t.).
-
-\input{figuras/fig_human}
-
-\subsection{Fase 2: Como o Framework PSP-UPPAAL foi Aplicado aos Requisitos ($M_{\text{TP2}} \to M' \parallel O$)}
+\subsection{Fase 2: Especificação PSP-UPPAAL, Observadores e Comparação com o TP1}
 \label{subsec:fase2}
 
-A aplicação prática do framework \textit{PSP-UPPAAL} \cite{vogel2023} sobre os requisitos seguiu um procedimento reprodutível em \textbf{quatro passos}: (1) \textbf{consolidação e limpeza de escopo}, eliminando consultas baseadas em variáveis fora de escopo (\texttt{Q3} de autorização e \texttt{Q4} de log externo, absorvidas como premissas arquiteturais); (2) \textbf{reescrita em \textit{Structured English}} \cite{autili2015} usando exclusivamente estados monitoráveis dos cinco autômatos (\texttt{REQ-01} a \texttt{REQ-06}); (3) \textbf{seleção da rota na Tabela~3 (p.~15)} de \cite{vogel2023} (\textit{Formula Only}, \textit{Observer} ou nativa UPPAAL); e (4) \textbf{instrumentação não-intrusiva $M_{\text{TP2}} \to M'$} (inserindo pseudo-localidades \texttt{committed} que emitem eventos em canais \texttt{broadcast} sem consumo de tempo) composta em paralelo com os quatro observadores (\texttt{Obs\_REQ01}, \texttt{Obs\_REQ03}, \texttt{Obs\_REQ04} e \texttt{Obs\_REQ05}, Figura~\ref{fig:observers}) em apenas \textbf{dois modelos XML executáveis}: \texttt{LabSamples\_Mission.xml} (\texttt{ENABLE\_SORTING = true}) e \texttt{LabSamples\_Counterexample.xml} (\texttt{ENABLE\_SORTING = false}).
+Na Fase~2 (Figura~\ref{fig:method_verification}), os requisitos do projeto TP2 (\texttt{REQ-01} a \texttt{REQ-06}) são formalizados em \textit{Structured English} \cite{autili2015} e mapeados às rotas da Tabela~3 (p.~15) de \cite{vogel2023}, conforme detalha a Tabela~\ref{tab:reqs_psp}. Todos os cinco autômatos e os quatro observadores (\texttt{Obs\_REQ01}, \texttt{Obs\_REQ03}, \texttt{Obs\_REQ04} e \texttt{Obs\_REQ05}, Figura~\ref{fig:observers}) são compostos em apenas \textbf{dois modelos XML executáveis}: \texttt{LabSamples\_Mission.xml} (\texttt{ENABLE\_SORTING = true}) e \texttt{LabSamples\_Counterexample.xml} (\texttt{ENABLE\_SORTING = false}).
 
-A Tabela~\ref{tab:evolucao_reqs} sintetiza o mapeamento \textit{antes vs.\ depois} entre as 14 consultas \textit{ad-hoc} do TP1 e os requisitos padronizados no TP2, enquanto a Figura~\ref{fig:method_verification} e a Tabela~\ref{tab:reqs_psp} apresentam a especificação formal resultante.
+\input{figuras/fig_method_verification}
+
+\begin{table}[htbp]
+\centering
+\caption{Especificação dos requisitos do projeto TP2 no catálogo PSP-UPPAAL (\cite{autili2015,vogel2023}).}
+\label{tab:reqs_psp}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{5.8cm}>{\raggedright\arraybackslash}p{2.7cm}l@{}}
+\toprule
+\textbf{ID} & \textbf{Requisito Informal} & \textbf{Especificação (\textit{Structured English})} & \textbf{Padrão e Escopo} & \textbf{Rota no Catálogo} \\
+\midrule
+\texttt{REQ-01} & Tempo entre envio, entrega e carregamento respeita $T_{\text{lifespan}}$ (e validade individual). & \textit{Globally, if \{\texttt{SampleBox.locked}\} has occurred, then in response \{\texttt{SampleBox.empty}\} eventually holds within $T_{\text{lifespan}}$ time units.} & \textbf{Time-constrained Response} (RT) / \textit{Globally} & \textbf{Observer} (\texttt{+ Formula}) \\
+\texttt{REQ-02} & Uma entrega solicitada resulta no transporte e chegada à estação do laboratório. & \textit{Globally, if \{\texttt{SampleBox.locked}\} has occurred, then in response \{\texttt{TrackSystem.box\_at\_station}\} eventually holds.} & \textbf{Response} (Qual.) / \textit{Globally} & \textbf{Formula Only} \\
+\texttt{REQ-03} & Durante todo o transporte, a caixa permanece trancada. & \textit{Between \{\texttt{Transport.in\_transit}\} and \{\texttt{Transport.at\_lab}\}, \{\texttt{SampleBox.locked}\} always holds.} & \textbf{Universality} (Qual.) / \textit{Between} & \textbf{Observer} \\
+\texttt{REQ-04} & Na estação, a caixa é retirada (robô ou humano) e destrancada com registro integrado. & \textit{Globally, if \{\texttt{TrackSystem.box\_at\_station}\} has occurred, then in response \{\texttt{TrackSystem.station\_busy}\} followed by \{\texttt{SampleBox.open}\} eventually holds.} & \textbf{Response Chain $1\text{--}N$} (Qual.) / \textit{Globally} & \textbf{Observer} \\
+\texttt{REQ-05} & Ao assumir a caixa, o robô cumpre toda a cadeia de manipulação até a conclusão. & \textit{Globally, if \{\texttt{RobotController.pick\_up}\} has occurred, then in response \{\texttt{unlockingAndLogging}\} followed by \{\texttt{scanning\_barcodes}\} followed by \{\texttt{sorting\_by\_lifetime}\} followed by \{\texttt{loading\_into\_analyzer}\} followed by \{\texttt{mission\_complete}\} eventually holds.} & \textbf{Response Chain $1\text{--}N$} (Qual.) / \textit{Globally} & \textbf{Observer} \\
+\texttt{REQ-06} & O sistema nunca trava durante o ciclo da missão (ausência de \textit{deadlock}). & Propriedade estrutural verificada diretamente no UPPAAL (\texttt{A[] not deadlock}), equivalente ao \texttt{BSN-P01} \cite{vogel2023}. & Verificação nativa UPPAAL & \textbf{Nativa UPPAAL} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\input{figuras/fig_observers}
+
+\textbf{Os 4 Observadores e Pontos Críticos de Implementação no UPPAAL:} A Figura~\ref{fig:observers} ilustra os quatro autômatos observadores instanciados para \texttt{REQ-01}, \texttt{REQ-03}, \texttt{REQ-04} e \texttt{REQ-05}, cuja tradução exigiu quatro decisões técnicas fundamentais:
+\begin{enumerate}
+  \item \textbf{Eliminação do ``OU lógico'' (\texttt{RobotController || HumanOperator}):} como cada \textit{placeholder} do catálogo \textit{PSP-UPPAAL} mapeia para um único estado monitorável \cite{vogel2023}, adotar \texttt{SampleBox.empty} no \texttt{REQ-01} e \texttt{TrackSystem.station\_busy} / \texttt{SampleBox.open} no \texttt{REQ-04} captura nativamente ambos os agentes (robô ou humano) sem introduzir disjunções ou refatorações extras, pois ambos sincronizam sobre esses estados compartilhados.
+  \item \textbf{Múltiplos \textit{lifespans} na mesma caixa (\texttt{REQ-01}):} o observador \texttt{Obs\_REQ01(id)} (Figura~\ref{fig:observers}a) compara o relógio local \texttt{c} a um limite fixo $T_{\text{lifespan}}$. Para lidar com amostras heterogêneas em um mesmo lote, adotou-se a separação por classe de criticidade: \texttt{Obs\_REQ01} valida o encerramento integral da caixa dentro do menor \textit{lifespan} da classe de rotina ($T_{\text{lifespan}} = 28\,$u.t., \texttt{REQ-01a}), enquanto a invariante complementar \texttt{A[] not protocol\_violation} (\texttt{REQ-01b}) verifica individualmente o limite de cada tubo (incluindo exames críticos \textit{STAT} de $20\text{--}24\,$u.t.) no instante exato de sua carga. Ressalta-se o uso do nó \texttt{committed} \texttt{CHECK} após a recepção não-guardada \texttt{obs\_empty[id]?}, evitando guardas de relógio em receptores \texttt{broadcast} e preservando a compatibilidade com \texttt{A[] not deadlock} no UPPAAL 5.0.
+  \item \textbf{Por que \textit{Response Globally} em vez de \textit{Existence After} no \texttt{REQ-04}:} o escopo \textit{After $Q$} vigora apenas a partir da \textit{primeira} ocorrência de $Q$ \cite{vogel2023}. Como \texttt{TrackSystem} retorna ciclicamente de \texttt{station\_busy} para \texttt{box\_at\_station} a cada nova caixa da fila, adotar \textit{Response Chain $1\text{--}N$ Globally} assegura que \textit{toda} caixa na estação cumpra a sequência \texttt{station\_busy} $\to$ \texttt{SampleBox.open} (observando-se ainda que, se desejado, o requisito também poderia ser decomposto em dois \textit{Response Globally} na rota \textit{Formula Only}).
+  \item \textbf{Fronteira exata do \textit{Between} no \texttt{REQ-03} e escopo de estado no \texttt{REQ-02}:} no \texttt{REQ-03}, as pseudo-localidades \texttt{committed} garantem que \texttt{obs\_locked[id]!} ocorra estritamente antes de \texttt{dispatch[id]!} (\texttt{obs\_transit[id]!}) e que \texttt{obs\_atlab[id]!} feche o escopo de \texttt{Obs\_REQ03} antes de qualquer destrancamento (\texttt{obs\_open[id]!}), evitando falsos alarmes de borda. Analogamente, no \texttt{REQ-02}, como \texttt{SampleBox(id)} permanece em \texttt{locked} durante o breve instante urgente em que \texttt{TrackSystem} já deixou \texttt{box\_at\_station} rumo a \texttt{station\_busy} aguardando \texttt{open\_box[id]!}, a consulta \textit{Formula Only} é expressa com precisão sobre o estado de transporte \texttt{(SampleBox(id).locked and Transport(id).in\_transit) -{}-{}> (TrackSystem.box\_at\_station and active\_box == id)}, eliminando o artefato de reavaliação pós-estação em sistemas cíclicos com espera arbitrária em \texttt{empty}.
+\end{enumerate}
+
+\textbf{Rastreabilidade da Transformação dos Requisitos (Antes vs.\ Depois):} Por fim, a Tabela~\ref{tab:evolucao_reqs} confronta diretamente as 14 consultas \textit{ad-hoc} do projeto inicial (TP1) com os requisitos padronizados no TP2 (Tabela~\ref{tab:reqs_psp}).
 
 \begin{table}[htbp]
 \centering
@@ -300,40 +334,6 @@ A Tabela~\ref{tab:evolucao_reqs} sintetiza o mapeamento \textit{antes vs.\ depoi
 \end{tabular}%
 }
 \end{table}
-
-\input{figuras/fig_method_verification}
-
-\begin{table}[htbp]
-\centering
-\caption{Especificação reformulada da missão no catálogo PSP-UPPAAL (\cite{autili2015,vogel2023}).}
-\label{tab:reqs_psp}
-\scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{5.8cm}>{\raggedright\arraybackslash}p{2.7cm}l@{}}
-\toprule
-\textbf{ID} & \textbf{Requisito Informal} & \textbf{Especificação (\textit{Structured English})} & \textbf{Padrão e Escopo} & \textbf{Rota no Catálogo} \\
-\midrule
-\texttt{REQ-01} & Tempo entre envio, entrega e carregamento respeita $T_{\text{lifespan}}$ (e validade individual). & \textit{Globally, if \{\texttt{SampleBox.locked}\} has occurred, then in response \{\texttt{SampleBox.empty}\} eventually holds within $T_{\text{lifespan}}$ time units.} & \textbf{Time-constrained Response} (RT) / \textit{Globally} & \textbf{Observer} (\texttt{+ Formula}) \\
-\texttt{REQ-02} & Uma entrega solicitada resulta no transporte e chegada à estação do laboratório. & \textit{Globally, if \{\texttt{SampleBox.locked}\} has occurred, then in response \{\texttt{TrackSystem.box\_at\_station}\} eventually holds.} & \textbf{Response} (Qual.) / \textit{Globally} & \textbf{Formula Only} \\
-\texttt{REQ-03} & Durante todo o transporte na esteira, a caixa permanece trancada. & \textit{Between \{\texttt{Transport.in\_transit}\} and \{\texttt{Transport.at\_lab}\}, \{\texttt{SampleBox.locked}\} always holds.} & \textbf{Universality} (Qual.) / \textit{Between} & \textbf{Observer} \\
-\texttt{REQ-04} & Na estação, a caixa é retirada (robô ou humano) e destrancada com registro integrado. & \textit{Globally, if \{\texttt{TrackSystem.box\_at\_station}\} has occurred, then in response \{\texttt{TrackSystem.station\_busy}\} followed by \{\texttt{SampleBox.open}\} eventually holds.} & \textbf{Response Chain $1\text{--}N$} (Qual.) / \textit{Globally} & \textbf{Observer} \\
-\texttt{REQ-05} & Ao assumir a caixa, o robô cumpre toda a cadeia de manipulação até a conclusão. & \textit{Globally, if \{\texttt{RobotController.pick\_up}\} has occurred, then in response \{\texttt{unlockingAndLogging}\} followed by \{\texttt{scanning\_barcodes}\} followed by \{\texttt{sorting\_by\_lifetime}\} followed by \{\texttt{loading\_into\_analyzer}\} followed by \{\texttt{mission\_complete}\} eventually holds.} & \textbf{Response Chain $1\text{--}N$} (Qual.) / \textit{Globally} & \textbf{Observer} \\
-\texttt{REQ-06} & O sistema nunca trava durante o ciclo da missão (ausência de \textit{deadlock}). & Propriedade estrutural verificada diretamente no UPPAAL (\texttt{A[] not deadlock}), equivalente ao \texttt{BSN-P01} \cite{vogel2023}. & Verificação nativa UPPAAL & \textbf{Nativa UPPAAL} \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\input{figuras/fig_observers}
-
-\textbf{Pontos Críticos de Implementação no UPPAAL:} A tradução fiel da Tabela~\ref{tab:reqs_psp} para autômatos temporizados exigiu quatro decisões técnicas fundamentais:
-\begin{enumerate}
-  \item \textbf{Eliminação do ``OU lógico'' (\texttt{RobotController || HumanOperator}):} como cada \textit{placeholder} do catálogo \textit{PSP-UPPAAL} mapeia para um único estado monitorável \cite{vogel2023}, adotar \texttt{SampleBox.empty} no \texttt{REQ-01} e \texttt{TrackSystem.station\_busy} / \texttt{SampleBox.open} no \texttt{REQ-04} captura nativamente ambos os agentes (robô ou humano) sem introduzir disjunções ou refatorações extras, pois ambos sincronizam sobre esses estados compartilhados.
-  \item \textbf{Múltiplos \textit{lifespans} na mesma caixa (\texttt{REQ-01}):} o observador \texttt{Obs\_REQ01(id)} (Figura~\ref{fig:observers}a) compara o relógio local \texttt{c} a um limite fixo $T_{\text{lifespan}}$. Para lidar com amostras heterogêneas em um mesmo lote, adotou-se a separação por classe de criticidade: \texttt{Obs\_REQ01} valida o encerramento integral da caixa dentro do menor \textit{lifespan} da classe de rotina ($T_{\text{lifespan}} = 28\,$u.t., \texttt{REQ-01a}), enquanto a invariante complementar \texttt{A[] not protocol\_violation} (\texttt{REQ-01b}) verifica individualmente o limite de cada tubo (incluindo exames críticos \textit{STAT} de $20\text{--}24\,$u.t.) no instante exato de sua carga. Ressalta-se o uso do nó \texttt{committed} \texttt{CHECK} após a recepção não-guardada \texttt{obs\_empty[id]?}, evitando guardas de relógio em receptores \texttt{broadcast} e preservando a compatibilidade com \texttt{A[] not deadlock} no UPPAAL 5.0.
-  \item \textbf{Por que \textit{Response Globally} em vez de \textit{Existence After} no \texttt{REQ-04}:} o escopo \textit{After $Q$} vigora apenas a partir da \textit{primeira} ocorrência de $Q$ \cite{vogel2023}. Como \texttt{TrackSystem} retorna ciclicamente de \texttt{station\_busy} para \texttt{box\_at\_station} a cada nova caixa da fila, adotar \textit{Response Chain $1\text{--}N$ Globally} assegura que \textit{toda} caixa na estação cumpra a sequência \texttt{station\_busy} $\to$ \texttt{SampleBox.open} (observando-se ainda que, se desejado, o requisito também poderia ser decomposto em dois \textit{Response Globally} na rota \textit{Formula Only}).
-  \item \textbf{Fronteira exata do \textit{Between} no \texttt{REQ-03} e escopo de estado no \texttt{REQ-02}:} no \texttt{REQ-03}, as pseudo-localidades \texttt{committed} garantem que \texttt{obs\_locked[id]!} ocorra estritamente antes de \texttt{dispatch[id]!} (\texttt{obs\_transit[id]!}) e que \texttt{obs\_atlab[id]!} feche o escopo de \texttt{Obs\_REQ03} antes de qualquer destrancamento (\texttt{obs\_open[id]!}), evitando falsos alarmes de borda. Analogamente, no \texttt{REQ-02}, como \texttt{SampleBox(id)} permanece em \texttt{locked} durante o breve instante urgente em que \texttt{TrackSystem} já deixou \texttt{box\_at\_station} rumo a \texttt{station\_busy} aguardando \texttt{open\_box[id]!}, a consulta \textit{Formula Only} é expressa com precisão sobre o estado de transporte \texttt{(SampleBox(id).locked and Transport(id).in\_transit) -{}-{}> (TrackSystem.box\_at\_station and active\_box == id)}, eliminando o artefato de reavaliação pós-estação em sistemas cíclicos com espera arbitrária em \texttt{empty}.
-\end{enumerate}
 
 % ============================================================================
 \section{Avaliação Experimental e Discussão}
