@@ -4,11 +4,11 @@
 \begin{tikzpicture}[
     >=Stealth,
     blk/.style={rectangle, rounded corners=4pt, draw=black!80, thick, align=center, font=\footnotesize, inner sep=5pt},
-    inblk/.style={blk, fill=blue!7, minimum width=3.2cm, minimum height=1.25cm},
-    procblk/.style={blk, fill=gray!10, minimum width=6.1cm, minimum height=0.85cm, inner xsep=7pt, font=\scriptsize},
-    upblk/.style={blk, fill=purple!9, minimum width=3.1cm, minimum height=2.3cm},
-    okblk/.style={blk, fill=green!12, draw=green!50!black, minimum width=3.5cm, minimum height=1.2cm},
-    errblk/.style={blk, fill=red!10, draw=red!60!black, minimum width=3.5cm, minimum height=1.2cm},
+    inblk/.style={blk, fill=blue!7, minimum width=3.4cm, minimum height=1.25cm},
+    procblk/.style={blk, fill=gray!10, minimum width=8.6cm, minimum height=0.85cm, inner xsep=7pt, font=\scriptsize},
+    upblk/.style={blk, fill=purple!9, minimum width=3.2cm, minimum height=2.3cm},
+    okblk/.style={blk, fill=green!12, draw=green!50!black, minimum width=4.4cm, minimum height=1.2cm},
+    errblk/.style={blk, fill=red!10, draw=red!60!black, minimum width=4.4cm, minimum height=1.2cm},
     arr/.style={->, thick, draw=black!75}
 ]
     \node[inblk] (reqs) at (0, 1.35) {
@@ -22,7 +22,7 @@
         \scriptsize (\texttt{ENABLE\_SORTING})
     };
 
-    \node[blk, fill=teal!9, minimum width=2.9cm, minimum height=2.3cm] (cat) at (4.1, 0) {
+    \node[blk, fill=teal!9, minimum width=3.0cm, minimum height=2.3cm] (cat) at (4.4, 0) {
         \textbf{Catálogo}\\
         \textbf{PSP-UPPAAL}\\[3pt]
         \scriptsize Rota de Verificação\\
@@ -31,17 +31,17 @@
         \scriptsize \cite{vogel2023})
     };
 
-    \node[procblk, fill=cyan!8] (p1) at (10.3, 1.35) {
+    \node[procblk, fill=cyan!8] (p1) at (11.4, 1.35) {
         \textbf{1. Formula Only}: \texttt{REQ-02} (\texttt{-{}-{}>}) e \texttt{REQ-01b} (\texttt{A[] not ...})
     };
-    \node[procblk, fill=orange!12] (p2) at (10.3, 0) {
+    \node[procblk, fill=orange!12] (p2) at (11.4, 0) {
         \textbf{2. Observer} ($M' \parallel O$): \texttt{REQ-01a}, \texttt{REQ-03}, \texttt{REQ-04} e \texttt{REQ-05}
     };
-    \node[procblk, fill=yellow!14] (p3) at (10.3, -1.35) {
+    \node[procblk, fill=yellow!14] (p3) at (11.4, -1.35) {
         \textbf{3. Nativa UPPAAL}: \texttt{REQ-06} (\texttt{A[] not deadlock}, cf.\ \texttt{BSN-P01})
     };
 
-    \node[upblk] (chk) at (16.2, 0) {
+    \node[upblk] (chk) at (18.4, 0) {
         \textbf{\textit{Model Checking}}\\[3pt]
         \scriptsize UPPAAL 5.0\\
         \scriptsize (\texttt{verifyta})\\[2pt]
@@ -49,30 +49,30 @@
         \scriptsize (Nominal vs.\ Contraex.)
     };
 
-    \node[okblk] (ok) at (20.9, 1.1) {
+    \node[okblk] (ok) at (23.4, 1.1) {
         \textbf{\texttt{LabSamples\_Mission.xml}}\\[2pt]
         \scriptsize \texttt{REQ-01..06} Satisfeitos\\
         \scriptsize (\textit{Safety, Liveness, Fairness})
     };
-    \node[errblk] (ce) at (20.9, -1.1) {
+    \node[errblk] (ce) at (23.4, -1.1) {
         \textbf{\texttt{LabSamples\_Counterexample}}\\[2pt]
         \scriptsize Violação sem Ordenação EDF\\
         \scriptsize (\texttt{elapsed\_time > lifespan})
     };
 
-    \draw[arr] (reqs.east) -- ++(0.35,0) |- ([yshift=0.55cm]cat.west);
-    \draw[arr] (mod.east) -- ++(0.35,0) |- ([yshift=-0.55cm]cat.west);
+    \draw[arr] (reqs.east) -- ++(0.45,0) |- ([yshift=0.55cm]cat.west);
+    \draw[arr] (mod.east) -- ++(0.45,0) |- ([yshift=-0.55cm]cat.west);
 
-    \draw[arr] ([yshift=0.65cm]cat.east) -- ++(0.35,0) |- (p1.west);
+    \draw[arr] ([yshift=0.65cm]cat.east) -- ++(0.45,0) |- (p1.west);
     \draw[arr] (cat.east) -- (p2.west);
-    \draw[arr] ([yshift=-0.65cm]cat.east) -- ++(0.35,0) |- (p3.west);
+    \draw[arr] ([yshift=-0.65cm]cat.east) -- ++(0.45,0) |- (p3.west);
 
-    \draw[arr] (p1.east) -- ++(0.3,0) |- ([yshift=0.65cm]chk.west);
+    \draw[arr] (p1.east) -- ++(0.45,0) |- ([yshift=0.65cm]chk.west);
     \draw[arr] (p2.east) -- (chk.west);
-    \draw[arr] (p3.east) -- ++(0.3,0) |- ([yshift=-0.65cm]chk.west);
+    \draw[arr] (p3.east) -- ++(0.45,0) |- ([yshift=-0.65cm]chk.west);
 
-    \draw[arr, draw=green!45!black, very thick] ([yshift=0.55cm]chk.east) -- ++(0.35,0) |- (ok.west);
-    \draw[arr, draw=red!65!black, very thick] ([yshift=-0.55cm]chk.east) -- ++(0.35,0) |- (ce.west);
+    \draw[arr, draw=green!45!black, very thick] ([yshift=0.55cm]chk.east) -- ++(0.45,0) |- (ok.west);
+    \draw[arr, draw=red!65!black, very thick] ([yshift=-0.55cm]chk.east) -- ++(0.45,0) |- (ce.west);
 \end{tikzpicture}%
 }
 \caption{Fase 2 da abordagem proposta -- \textit{Verificação Formal do Modelo}, integrando as rotas do catálogo PSP-UPPAAL \cite{vogel2023} sobre os dois modelos unificados.}
