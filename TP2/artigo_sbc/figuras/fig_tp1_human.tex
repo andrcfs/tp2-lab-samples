@@ -1,6 +1,6 @@
 \begin{figure}[htbp]
 \centering
-\resizebox{0.66\textwidth}{!}{%
+\resizebox{0.78\textwidth}{!}{%
 \begin{tikzpicture}[
     >=Stealth,
     loc/.style={circle, draw=black!80, thick, minimum size=0.9cm, fill=gray!6, font=\small\bfseries},
@@ -8,30 +8,32 @@
     edg/.style={->, thick, draw=black!75},
     inv/.style={font=\scriptsize\ttfamily, text=magenta!75!black}
 ]
-    \node[initloc, label={[font=\small\bfseries]above:Away}] (away) at (0, 1.2) {};
-    \node[loc, label={[font=\small\bfseries]above:Present}] (pres) at (8.4, 1.2) {};
+    \node[initloc, label={[font=\small\bfseries]left:Away}] (away) at (0, 1.5) {};
+    \node[loc, label={[font=\small\bfseries]right:Present}] (pres) at (9.8, 1.5) {};
     \node[loc, label={[font=\small\bfseries]below:Working},
-          label={[inv]right:op\_clk <= 2}] (work) at (8.4, -1.1) {};
+          label={[inv]right:op\_clk <= 2}] (work) at (9.8, -1.6) {};
 
-    \draw[edg] (away) .. controls (3.2, 1.8) and (5.2, 1.8) .. (pres)
-        node[midway, above=1pt, align=center] {
+    \draw[edg] (away) .. controls (3.6, 2.2) and (6.2, 2.2) .. (pres)
+        node[midway, above=2pt, align=center] {
             {\color{green!45!black}\scriptsize\texttt{can\_toggle\_presence}} / {\color{blue!65!black}\scriptsize\texttt{human\_present:=true, can\_toggle\_presence:=false}}
         };
 
-    \draw[edg] (pres) .. controls (5.2, 0.6) and (3.2, 0.6) .. (away)
-        node[midway, below=1pt, align=center] {
-            {\color{green!45!black}\scriptsize\texttt{can\_toggle\_presence}} / {\color{blue!65!black}\scriptsize\texttt{human\_present:=false, can\_toggle\_presence:=false}}
+    \draw[edg] (pres) .. controls (6.2, 0.8) and (3.6, 0.8) .. (away)
+        node[pos=0.58, below=2pt, align=center] {
+            {\color{green!45!black}\scriptsize\texttt{can\_toggle\_presence}}\\[-1pt]
+            {\color{blue!65!black}\scriptsize\texttt{human\_present:=false,}}\\[-1pt]
+            {\color{blue!65!black}\scriptsize\texttt{can\_toggle\_presence:=false}}
         };
 
-    \draw[edg] (pres) .. controls (9.0, 0.3) and (9.0, -0.2) .. (work)
-        node[midway, right=2pt, align=left] {
-            {\color{cyan!60!blue}\scriptsize\texttt{human\_take?}}\\[-2pt]
+    \draw[edg] (pres) .. controls (10.5, 0.3) and (10.5, -0.4) .. (work)
+        node[midway, right=3pt, align=left] {
+            {\color{cyan!60!blue}\scriptsize\texttt{human\_take?}}\\[-1pt]
             {\color{blue!65!black}\scriptsize\texttt{op\_clk := 0}}
         };
 
-    \draw[edg] (work) .. controls (7.8, -0.2) and (7.8, 0.3) .. (pres)
-        node[midway, left=2pt, align=right] {
-            {\color{green!45!black}\scriptsize\texttt{op\_clk >= 1}}\\[-2pt]
+    \draw[edg] (work) .. controls (9.1, -0.4) and (9.1, 0.3) .. (pres)
+        node[midway, left=3pt, align=right] {
+            {\color{green!45!black}\scriptsize\texttt{op\_clk >= 1}}\\[-1pt]
             {\color{cyan!60!blue}\scriptsize\texttt{human\_done!}}
         };
 \end{tikzpicture}%
