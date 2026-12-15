@@ -8,24 +8,23 @@
     arr/.style={->, very thick, draw=teal!70!black}
 ]
     % Left: ANTES (TP1)
-    \node[panel=red, text width=6.1cm] (before) at (0, 0) {
-        \centering\textbf{\footnotesize ANTES -- Projeto Inicial (TP1, Ad-Hoc)}\\[4pt]
+    \node[panel=red, text width=5.6cm] (before) at (0, 0) {
+        \centering\textbf{\footnotesize ANTES -- Projeto Inicial (TP1, Ad-Hoc)}\\[5pt]
         \raggedright
         \textbf{1. Requisitos e Verificação:}\\
         $\bullet$ Prosa informal (\texttt{PA1--2}, \texttt{RF1--4}, \texttt{RNF1--5})\\
         $\bullet$ 14 consultas CTL diretas (\texttt{Q1--Q14})\\
         $\bullet$ Predicados em variáveis (\texttt{robot\_authorized}, \texttt{reception\_logged}, \texttt{is\_active\_box\_sorted()})\\
-        $\bullet$ Sem \textit{Between}, \textit{Response Chain} ou prazo TCTL\\[4pt]
+        $\bullet$ Sem \textit{Between}, \textit{Response Chain} ou prazo TCTL\\[5pt]
         \textbf{2. Arquitetura (4 Autômatos Acoplados):}\\
-        $\bullet$ \texttt{SampleBox}: \texttt{Idle}$\to$\texttt{InTransit}$\to$\texttt{WaitingInLab}$\to$\texttt{Open}\\
-        \hspace{4pt}\textit{(mistura deslocamento físico e estado da gaveta)}\\
-        $\bullet$ \texttt{TrackQueue}: \texttt{Empty}$\to$\texttt{BoxAtStation}$\to$\texttt{StationBusy}\\
-        $\bullet$ \texttt{RobotController}: \texttt{Idle}$\to$\texttt{Requested} (\textit{auth})$\to\dots$\\
-        $\bullet$ \texttt{HumanOperator}: \texttt{Away}$\leftrightarrow$\texttt{Present}$\to$\texttt{Working}
+        $\bullet$ \texttt{SampleBox}: mistura transporte e gaveta\\
+        $\bullet$ \texttt{TrackQueue}: apenas fila na estação\\
+        $\bullet$ \texttt{RobotController}: acoplado a autorização\\
+        $\bullet$ \texttt{HumanOperator}: presença e operação manual
     };
 
     % Center: FRAMEWORK PSP-UPPAAL
-    \node[midbox, text width=3.6cm] (fw) at (6.05, 0) {
+    \node[midbox, text width=3.8cm] (fw) at (5.75, 0) {
         \textbf{\footnotesize Aplicação do}\\[-1pt]
         \textbf{\footnotesize Framework}\\[-1pt]
         \textbf{\footnotesize PSP-UPPAAL}\\[3pt]
@@ -39,21 +38,20 @@
     };
 
     % Right: DEPOIS (TP2)
-    \node[panel=green!60!black, text width=6.4cm] (after) at (12.35, 0) {
-        \centering\textbf{\footnotesize DEPOIS -- Modelo Refatorado (TP2, PSP-UPPAAL)}\\[4pt]
+    \node[panel=green!60!black, text width=5.9cm] (after) at (11.75, 0) {
+        \centering\textbf{\footnotesize DEPOIS -- Modelo Refatorado (TP2, PSP-UPPAAL)}\\[5pt]
         \raggedright
         \textbf{1. Requisitos Padronizados (\texttt{REQ-01..REQ-06}):}\\
         $\bullet$ \textit{Time-constrained Response} (\texttt{REQ-01}, Observer+Form.)\\
         $\bullet$ \textit{Response Globally} (\texttt{REQ-02}, Formula Only)\\
         $\bullet$ \textit{Universality Between} (\texttt{REQ-03}, Observer)\\
         $\bullet$ \textit{Response Chain $1\text{--}N$} (\texttt{REQ-04}, \texttt{REQ-05}, Observer)\\
-        $\bullet$ \textit{Deadlock} nativo (\texttt{REQ-06}, cf.\ \texttt{BSN-P01})\\[4pt]
+        $\bullet$ \textit{Deadlock} nativo (\texttt{REQ-06}, cf.\ \texttt{BSN-P01})\\[5pt]
         \textbf{2. Arquitetura (5 Autômatos + 4 Observadores):}\\
-        $\bullet$ \texttt{SampleBox}: \texttt{empty}$\to$\texttt{locked}$\to$\texttt{open}$\to$\texttt{empty}\\
-        $\bullet$ \textbf{\texttt{Transport} (novo)}: \texttt{idle}$\to$\texttt{in\_transit}$\to$\texttt{at\_lab}\\
-        $\bullet$ \texttt{TrackSystem}: \texttt{idle}$\to$\texttt{box\_at\_station}$\to$\texttt{station\_busy}\\
-        $\bullet$ \texttt{RobotController}: \texttt{idle}$\to$\texttt{pick\_up}$\to\dots\to$\texttt{mission\_complete}\\
-        $\bullet$ \texttt{HumanOperator}: \texttt{away}$\leftrightarrow$\texttt{present}$\to$\texttt{working}$\to$\texttt{present}\\
+        $\bullet$ Desacoplamento: \texttt{SampleBox} + novo \texttt{Transport}\\
+        $\bullet$ \texttt{TrackSystem}: ciclo coleta $\to$ entrega $\to$ estação\\
+        $\bullet$ \texttt{RobotController}: \texttt{pick\_up} direto sem \textit{auth}\\
+        $\bullet$ \texttt{HumanOperator}: presença não-determinística\\
         $\bullet$ \textbf{Observadores:} \texttt{Obs\_REQ01}, \texttt{03}, \texttt{04}, \texttt{05}
     };
 

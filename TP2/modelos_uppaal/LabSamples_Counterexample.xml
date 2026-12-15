@@ -29,6 +29,7 @@ const int CATALOG_BARCODE[CATALOG_SIZE] = {101, 102, 103, 104, 105, 106, 107, 10
 const int CATALOG_TTL[CATALOG_SIZE]     = { 32,  20,  28,  22,  42,  24,  30,  23,  36,  45};
 
 // Canais do sistema
+chan req_delivery[box_id_t];
 chan dispatch[box_id_t];
 chan arrive_lab[box_id_t];
 chan pick_up_box;
@@ -55,6 +56,8 @@ clock elapsed_time[box_id_t]; // lifespan continuo desde SampleBox.locked
 bool human_present = false;
 bool can_toggle_presence = true;
 box_slot_t active_box = 0;
+bool box_in_pipeline[box_id_t];
+bool ready_to_dispatch[box_id_t];
 
 int[0, MAX_BATCH] box_initial_qty[box_id_t];
 int[0, MAX_BATCH] box_rem_qty[box_id_t];
@@ -135,7 +138,8 @@ void pop_sample(box_id_t id) {
 		<init ref="SampleBox_empty"/>
 		<transition><source ref="SampleBox_empty"/><target ref="SampleBox_LOCKED_ENTER"/>
 			<label kind="select">qty : batch_size_t, seed : catalog_idx_t</label>
-			<label kind="assignment">elapsed_time[id] = 0, draw_box_samples(id, qty, seed)</label>
+			<label kind="guard">ready_to_dispatch[id]</label>
+			<label kind="assignment">ready_to_dispatch[id] = false, elapsed_time[id] = 0, draw_box_samples(id, qty, seed)</label>
 		</transition>
 		<transition><source ref="SampleBox_LOCKED_ENTER"/><target ref="SampleBox_DISPATCH"/>
 			<label kind="synchronisation">obs_locked[id]!</label>
@@ -182,19 +186,26 @@ void pop_sample(box_id_t id) {
 		<declaration></declaration>
 		<location id="Transport_idle" x="0" y="0"><name x="-20" y="-30">idle</name>
 		</location>
-		<location id="Transport_TRANSIT_ENTER" x="150" y="0"><name x="130" y="-30">TRANSIT_ENTER</name>
+		<location id="Transport_fetching_samples" x="120" y="0"><name x="100" y="-30">fetching_samples</name>
+			<urgent/>
+		</location>
+		<location id="Transport_TRANSIT_ENTER" x="240" y="0"><name x="220" y="-30">TRANSIT_ENTER</name>
 			<committed/>
 		</location>
-		<location id="Transport_in_transit" x="300" y="0"><name x="280" y="-30">in_transit</name>
-			<label kind="invariant" x="280" y="15">elapsed_time[id] &lt;= 3</label>
+		<location id="Transport_in_transit" x="360" y="0"><name x="340" y="-30">in_transit</name>
+			<label kind="invariant" x="340" y="15">elapsed_time[id] &lt;= 3</label>
 		</location>
-		<location id="Transport_ATLAB_ENTER" x="450" y="0"><name x="430" y="-30">ATLAB_ENTER</name>
+		<location id="Transport_ATLAB_ENTER" x="480" y="0"><name x="460" y="-30">ATLAB_ENTER</name>
 			<committed/>
 		</location>
-		<location id="Transport_at_lab" x="450" y="150"><name x="430" y="120">at_lab</name>
+		<location id="Transport_at_lab" x="480" y="150"><name x="460" y="120">at_lab</name>
 		</location>
 		<init ref="Transport_idle"/>
-		<transition><source ref="Transport_idle"/><target ref="Transport_TRANSIT_ENTER"/>
+		<transition><source ref="Transport_idle"/><target ref="Transport_fetching_samples"/>
+			<label kind="synchronisation">req_delivery[id]?</label>
+			<label kind="assignment">ready_to_dispatch[id] = true</label>
+		</transition>
+		<transition><source ref="Transport_fetching_samples"/><target ref="Transport_TRANSIT_ENTER"/>
 			<label kind="synchronisation">dispatch[id]?</label>
 		</transition>
 		<transition><source ref="Transport_TRANSIT_ENTER"/><target ref="Transport_in_transit"/>
@@ -219,9 +230,15 @@ void pop_sample(box_id_t id) {
 		<name>TrackSystem</name>
 		<declaration>box_slot_t fila[NBOXES];
 int[0, NBOXES] q_size = 0;
+box_id_t collecting_id = 1;
 void enqueue(box_id_t id) { fila[q_size] = id; q_size++; active_box = fila[0]; can_toggle_presence = true; }
-void dequeue() { int i; q_size--; for (i = 0; i &lt; q_size; i++) fila[i] = fila[i + 1]; fila[q_size] = 0; active_box = fila[0]; can_toggle_presence = true; }</declaration>
+void dequeue() { int i; box_in_pipeline[fila[0]] = false; q_size--; for (i = 0; i &lt; q_size; i++) fila[i] = fila[i + 1]; fila[q_size] = 0; active_box = fila[0]; can_toggle_presence = true; }</declaration>
 		<location id="TrackSystem_idle" x="0" y="0"><name x="-20" y="-30">idle</name>
+		</location>
+		<location id="TrackSystem_collecting_samples" x="120" y="-120"><name x="100" y="-150">collecting_samples</name>
+			<urgent/>
+		</location>
+		<location id="TrackSystem_requesting_delivery" x="240" y="-120"><name x="220" y="-150">requesting_delivery</name>
 		</location>
 		<location id="TrackSystem_BAS_ENTER" x="150" y="0"><name x="130" y="-30">BAS_ENTER</name>
 			<committed/>
@@ -238,7 +255,20 @@ void dequeue() { int i; q_size--; for (i = 0; i &lt; q_size; i++) fila[i] = fila
 		<location id="TrackSystem_station_busy" x="300" y="300"><name x="280" y="270">station_busy</name>
 		</location>
 		<init ref="TrackSystem_idle"/>
-		<transition><source ref="TrackSystem_idle"/><target ref="TrackSystem_BAS_ENTER"/>
+		<transition><source ref="TrackSystem_idle"/><target ref="TrackSystem_collecting_samples"/>
+			<label kind="select">i : box_id_t</label>
+			<label kind="guard">!box_in_pipeline[i]</label>
+			<label kind="assignment">collecting_id = i, box_in_pipeline[i] = true</label>
+		</transition>
+		<transition><source ref="TrackSystem_collecting_samples"/><target ref="TrackSystem_requesting_delivery"/>
+			<label kind="synchronisation">req_delivery[collecting_id]!</label>
+		</transition>
+		<transition><source ref="TrackSystem_requesting_delivery"/><target ref="TrackSystem_collecting_samples"/>
+			<label kind="select">i : box_id_t</label>
+			<label kind="guard">!box_in_pipeline[i]</label>
+			<label kind="assignment">collecting_id = i, box_in_pipeline[i] = true</label>
+		</transition>
+		<transition><source ref="TrackSystem_requesting_delivery"/><target ref="TrackSystem_BAS_ENTER"/>
 			<label kind="select">i : box_id_t</label>
 			<label kind="synchronisation">arrive_lab[i]?</label>
 			<label kind="assignment">enqueue(i)</label>

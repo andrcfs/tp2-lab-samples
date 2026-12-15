@@ -1,19 +1,27 @@
 \begin{figure}[htbp]
 \centering
-\resizebox{0.78\textwidth}{!}{%
+\resizebox{0.92\textwidth}{!}{%
 \begin{tikzpicture}[
     >=Stealth,
-    loc/.style={circle, draw=black!80, thick, minimum size=0.92cm, fill=gray!6, font=\footnotesize\bfseries},
+    loc/.style={circle, draw=black!80, thick, minimum size=0.90cm, fill=gray!6, font=\footnotesize\bfseries},
     initloc/.style={loc, double, double distance=1.6pt, fill=blue!8},
+    urgloc/.style={loc, fill=orange!12},
     edg/.style={->, thick, draw=black!75},
     inv/.style={font=\scriptsize\ttfamily, text=magenta!75!black}
 ]
     \node[initloc, label={[font=\small\bfseries]above:idle}] (idl) at (0, 0) {};
+    \node[urgloc, label={[font=\small\bfseries]above:fetching\_samples}] (ftc) at (4.4, 0) {U};
     \node[loc, label={[font=\small\bfseries]above:in\_transit},
-          label={[inv]below:elapsed\_time[id] <= 3}] (trn) at (5.4, 0) {};
-    \node[loc, label={[font=\small\bfseries]above:at\_lab}] (lab) at (12.8, 0) {};
+          label={[inv]below:elapsed\_time[id] <= 3}] (trn) at (9.0, 0) {};
+    \node[loc, label={[font=\small\bfseries]above:at\_lab}] (lab) at (14.4, 0) {};
 
-    \draw[edg] (idl) -- (trn)
+    \draw[edg] (idl) -- (ftc)
+        node[midway, above=2pt, align=center] {
+            {\color{cyan!60!blue}\scriptsize\texttt{req\_delivery[id]?}}\\[-1pt]
+            {\color{blue!65!black}\scriptsize\texttt{ready\_to\_dispatch[id]:=true}}
+        };
+
+    \draw[edg] (ftc) -- (trn)
         node[midway, above=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{dispatch[id]?}}};
 
     \draw[edg] (trn) -- (lab)
@@ -22,12 +30,12 @@
             {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[id]!}}
         };
 
-    \draw[edg] (lab.south) .. controls (9.6, -1.6) and (3.2, -1.6) .. (idl.south)
+    \draw[edg] (lab.south) .. controls (10.6, -1.7) and (3.8, -1.7) .. (idl.south)
         node[midway, below=2pt, align=center] {
             {\color{cyan!60!blue}\scriptsize\texttt{finish\_box[id]?}} \quad\textit{ou}\quad ({\color{green!45!black}\scriptsize\texttt{active\_box == id}} / {\color{cyan!60!blue}\scriptsize\texttt{human\_done?}})
         };
 \end{tikzpicture}%
 }
-\caption{Autômato \texttt{Transport(id)} (\texttt{idle} $\to$ \texttt{in\_transit} $\to$ \texttt{at\_lab}): transporte físico na esteira automatizada sincronizado com as fronteiras de trancamento de \texttt{SampleBox(id)} (\texttt{REQ-03}).}
+\caption{Autômato \texttt{Transport(id)} (\texttt{idle} $\to$ \texttt{fetching\_samples} $\to$ \texttt{in\_transit} $\to$ \texttt{at\_lab}): acionamento na solicitação de entrega e transporte físico sincronizado com \texttt{SampleBox(id)} (\texttt{REQ-03}).}
 \label{fig:transport}
 \end{figure}
