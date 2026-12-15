@@ -11,16 +11,16 @@
     inv/.style={font=\scriptsize\ttfamily, text=magenta!75!black}
 ]
     \node[initloc, label={[font=\small\bfseries]left:Idle}] (idle) at (0, 2.2) {};
-    \node[urgloc, label={[font=\small\bfseries]above:Requested}] (req) at (4.0, 2.2) {U};
+    \node[urgloc, label={[font=\small\bfseries]above:Requested}] (req) at (3.6, 2.2) {U};
     \node[loc, label={[font=\small\bfseries]above:UnlockingAndLogging},
-          label={[inv]below:op\_clk <= 1}] (unl) at (10.2, 2.2) {};
+          label={[inv]below:op\_clk <= 1}] (unl) at (10.8, 2.2) {};
     \node[loc, label={[font=\small\bfseries]above:ScanningBarcodes},
-          label={[inv]below left:op\_clk <= 1}] (scan) at (16.0, 2.2) {};
+          label={[inv]below left:op\_clk <= 1}] (scan) at (17.0, 2.2) {};
 
     \node[loc, label={[font=\small\bfseries]below:SortingByLifetime},
-          label={[inv]above left:op\_clk <= 1}] (sort) at (16.0, -1.6) {};
+          label={[inv]above left:op\_clk <= 1}] (sort) at (17.0, -1.6) {};
     \node[loc, label={[font=\small\bfseries]above:LoadingAnalyzer},
-          label={[inv]above right:op\_clk <= 2}] (load) at (8.4, -1.6) {};
+          label={[inv]above right:op\_clk <= 2}] (load) at (9.0, -1.6) {};
     \node[comloc, label={[font=\small\bfseries]below:MissionComplete}] (comp) at (0, -1.6) {C};
 
     \draw[edg] (idle) -- (req)
