@@ -1,0 +1,61 @@
+\begin{figure}[htbp]
+\centering
+\resizebox{0.84\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    loc/.style={circle, draw=black!80, thick, minimum size=0.9cm, fill=gray!6, font=\footnotesize\bfseries},
+    initloc/.style={loc, double, double distance=1.6pt, fill=blue!8},
+    edg/.style={->, thick, draw=black!75},
+    syn/.style={font=\scriptsize\ttfamily, text=cyan!60!blue},
+    asn/.style={font=\scriptsize\ttfamily, text=blue!65!black},
+    inv/.style={font=\scriptsize\ttfamily, text=magenta!75!black}
+]
+    \node[initloc, label={[font=\small\bfseries]above:Idle}] (idle) at (0, 2.0) {};
+    \node[loc, label={[font=\small\bfseries]above:InTransit},
+          label={[inv]below:elapsed\_time <= 3}] (trans) at (6.8, 2.0) {};
+    \node[loc, label={[font=\small\bfseries]right:WaitingInLab}] (wait) at (6.8, -1.1) {};
+    \node[loc, label={[font=\small\bfseries]above left:Open}] (open) at (0, -1.1) {};
+
+    \draw[edg] (idle) -- node[asn, above=1pt] {elapsed\_time := 0} (trans);
+
+    \draw[edg] (trans) -- (wait)
+        node[midway, right=3pt, align=left] {
+            {\color{olive!75!black}\scriptsize\texttt{qty:batch\_size\_t, seed:catalog\_idx\_t}}\\[-2pt]
+            {\color{green!45!black}\scriptsize\texttt{elapsed\_time >= 2}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[id]!}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{draw\_box\_samples(id, qty, seed)}}
+        };
+
+    \draw[edg] ([yshift=4pt]wait.west) -- node[syn, above=1pt] {open\_box[id]?} ([yshift=4pt]open.east);
+
+    \draw[edg] ([yshift=-4pt]wait.west) .. controls (4.2, -1.8) and (2.6, -1.8) .. ([yshift=-4pt]open.east)
+        node[midway, below=1pt, align=center] {
+            {\color{green!45!black}\scriptsize\texttt{active\_box == id}} / {\color{cyan!60!blue}\scriptsize\texttt{human\_take?}}
+        };
+
+    \draw[edg] ([xshift=-4pt]open.north) -- node[syn, left=2pt] {finish\_box[id]?} ([xshift=-4pt]idle.south);
+
+    \draw[edg] ([xshift=5pt]open.north) .. controls (0.55, 0.1) and (0.55, 0.9) .. ([xshift=5pt]idle.south)
+        node[midway, right=2pt, align=left] {
+            {\color{green!45!black}\scriptsize\texttt{active\_box == id}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{human\_done?}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{clear\_box\_samples(id)}}
+        };
+
+    \draw[edg] (open) .. controls (-0.7, -2.4) and (0.7, -2.4) .. (open)
+        node[midway, below=1pt, align=center] {
+            {\color{green!45!black}\scriptsize\texttt{elapsed\_time <= next\_sample\_ttl(id)}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{load\_sample[id]?}} / {\color{blue!65!black}\scriptsize\texttt{pop\_sample(id)}}
+        };
+
+    \draw[edg] (open) .. controls (-2.0, -0.5) and (-2.0, -1.7) .. (open)
+        node[midway, left=2pt, align=right] {
+            {\color{green!45!black}\scriptsize\texttt{elapsed\_time > next\_sample\_ttl(id)}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{load\_sample[id]?}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{protocol\_violation:=true, pop\_sample(id)}}
+        };
+\end{tikzpicture}%
+}
+\caption{Autômato \texttt{SampleBox(id)}: ciclo da caixa, sorteio de amostras e checagem de validade (\texttt{elapsed\_time}).}
+\label{fig:samplebox}
+\end{figure}

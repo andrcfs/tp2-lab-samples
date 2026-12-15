@@ -1,0 +1,58 @@
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    box/.style={rectangle, rounded corners=4pt, draw=black!80, thick, minimum width=3.2cm, minimum height=1.9cm, inner xsep=6pt, align=center, font=\footnotesize},
+    srcbox/.style={box, fill=blue!7},
+    prembox/.style={box, fill=teal!8},
+    simbox/.style={box, fill=amber!12},
+    ntabox/.style={box, fill=purple!8, minimum width=4.0cm},
+    tag/.style={rectangle, rounded corners=2pt, draw=black!70, fill=white, font=\scriptsize\bfseries, inner sep=3pt},
+    arr/.style={->, very thick, draw=black!75}
+]
+    \definecolor{amber}{RGB}{245,180,40}
+
+    \node[srcbox] (spec) at (0, 0) {
+        \textbf{Especificação em LN}\\[2pt]
+        \scriptsize \textit{Lab Samples Logistics}\\
+        \scriptsize Repositório RoboMAX\\
+        \scriptsize + Protocolo CLSI GP44-A4
+    };
+    \node[tag] at (0, -1.32) {1. Domínio da Missão};
+
+    \node[prembox] (prem) at (4.4, 0) {
+        \textbf{Escopo e Premissas}\\[2pt]
+        \scriptsize $\bullet$ Coleta/BC disparam \texttt{locked}\\
+        \scriptsize $\bullet$ Agentes pré-autorizados\\
+        \scriptsize $\bullet$ Logging integrado ao agente\\
+        \scriptsize $\bullet$ Fila FIFO e presença humana
+    };
+    \node[tag] at (4.4, -1.32) {2. Recorte Arquitetural};
+
+    \node[simbox] (sim) at (9.0, 0) {
+        \textbf{Parametrização / Lotes}\\[2pt]
+        \scriptsize $\bullet$ Catálogo de 10 amostras\\
+        \scriptsize $\bullet$ \textit{Lifespans} ($20\text{--}45\,$u.t.)\\
+        \scriptsize $\bullet$ Sorteio de $1\text{--}4$ amostras\\
+        \scriptsize $\bullet$ Ordenação crítica EDF
+    };
+    \node[tag] at (9.0, -1.32) {3. Simulação em Tempo Denso};
+
+    \node[ntabox] (nta) at (14.0, 0) {
+        \textbf{Rede de 5 Autômatos ($M$)}\\[2pt]
+        \scriptsize \texttt{SampleBox} $\parallel$ \texttt{Transport}\\
+        \scriptsize $\parallel$ \texttt{TrackSystem} $\parallel$ \texttt{RobotController}\\
+        \scriptsize $\parallel$ \texttt{HumanOperator}\\
+        \scriptsize (Estados 100\% monitoráveis)
+    };
+    \node[tag] at (14.0, -1.32) {4. Modelo Formal ($M$)};
+
+    \draw[arr] (spec) -- (prem);
+    \draw[arr] (prem) -- (sim);
+    \draw[arr] (sim) -- (nta);
+\end{tikzpicture}%
+}
+\caption{Fase 1 da abordagem proposta -- \textit{Criação do Modelo Formal}, estruturada em cinco autômatos com estados monitoráveis para o catálogo PSP-UPPAAL \cite{vogel2023}.}
+\label{fig:method_creation}
+\end{figure}

@@ -1,0 +1,552 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE nta PUBLIC '-//Uppaal Team//DTD Flat System 1.6//EN' 'http://www.it.uu.se/research/group/darts/uppaal/flat-1_6.dtd'>
+<nta>
+	<declaration>// ============================================================================
+// Controlador de Missao Robotica Hospitalar - Manipulacao de Amostras (LabSamplesNL)
+// Arquitetura enxuta inspirada em train-gate-Fair.xml
+// ============================================================================
+
+// Quantidade de caixas que entram e saem do sistema (como NTRAINS no train-gate-Fair)
+const int NBOXES = 2;
+const int CATALOG_SIZE = 10;   // Lista de 10 amostras com tempos de vida variados
+const int MAX_BATCH = 4;       // Quantidade maxima sorteada por caixa (1..MAX_BATCH)
+
+// Chave para avaliacao de conformidade vs. contraprova:
+// true  = robo ordena do menor para o maior tempo de vida (cumpre 100% o protocolo)
+// false = sem ordenacao (gera contraprova de expiracao de amostra critica)
+const bool ENABLE_SORTING = true;
+
+// Tipos limitados
+typedef int[1, NBOXES] box_id_t;
+typedef int[0, NBOXES] box_slot_t;
+typedef int[1, MAX_BATCH] batch_size_t;
+typedef int[0, CATALOG_SIZE - 1] catalog_idx_t;
+typedef int[0, CATALOG_SIZE] sample_ref_t; // 0 = vazio; 1..10 = item do catalogo
+
+// Lista de 10 amostras biologicas com codigos de barras e tempos maximos de protocolo (TTL)
+// Ordem intercalada entre amostras criticas e rotineiras para exercitar a ordenacao:
+//   [0] BC 101: Hemograma (32)       [1] BC 102: Gasometria STAT (20)
+//   [2] BC 103: Glicemia (28)        [3] BC 104: Lactato STAT (22)
+//   [4] BC 105: Perfil Lipidico (42) [5] BC 106: Potassio STAT (24)
+//   [6] BC 107: Coagulograma (30)    [7] BC 108: Troponina STAT (23)
+//   [8] BC 109: Urinalise (36)       [9] BC 110: Sorologia (45)
+const int CATALOG_BARCODE[CATALOG_SIZE] = {101, 102, 103, 104, 105, 106, 107, 108, 109, 110};
+const int CATALOG_TTL[CATALOG_SIZE]     = { 32,  20,  28,  22,  42,  24,  30,  23,  36,  45};
+
+// Canais de sincronizacao
+chan arrive_lab[box_id_t];          // Caixa chega na fila da esteira do laboratorio
+chan req_robot;                     // Esteira solicita atendimento do braco robotico
+chan open_box[box_id_t];            // Robo autorizado destranca/abre a caixa na estacao
+chan load_sample[box_id_t];         // Robo insere uma amostra na maquina de analise
+urgent chan finish_box[box_id_t];   // Robo conclui a caixa imediatamente ao carregar a ultima amostra
+chan release_station;               // Robo libera a estacao para a proxima caixa da fila
+broadcast chan human_take;          // Humano presente decide assumir a caixa da estacao
+broadcast chan human_done;          // Humano conclui a analise da caixa e libera a estacao
+
+// Clock de operacao das etapas fisicas na estacao do laboratorio
+clock op_clk;
+
+// Controle de acesso e estado da estacao
+bool robot_authorized    = true;
+bool robot_requested     = false;
+bool human_present       = false;
+bool can_toggle_presence = true;
+
+// Caixa atualmente posicionada na cabeca da esteira (fila[0])
+box_slot_t active_box = 0;
+
+// Amostras contidas em cada caixa (sorteadas pela propria SampleBox ao chegar ao laboratorio)
+int[0, MAX_BATCH] box_initial_qty[box_id_t];
+int[0, MAX_BATCH] box_rem_qty[box_id_t];
+sample_ref_t box_samples[box_id_t][MAX_BATCH];
+
+// Flags de rastreamento das etapas obrigatorias da missao robotica
+bool reception_logged = false;      // Exige acao de registro em log ao abrir a caixa
+bool scanned          = false;      // Codigos de barras lidos
+bool sorted           = false;      // Amostras ordenadas por menor tempo de vida
+
+// Indicador de violacao do protocolo temporal (amostra inserida apos expirar seu TTL)
+bool protocol_violation = false;
+
+// ============================================================================
+// Funcoes auxiliares
+// ============================================================================
+
+// Executada pela SampleBox ao chegar ao laboratorio: sorteia quantidade e amostras
+void draw_box_samples(box_id_t id, batch_size_t qty, catalog_idx_t seed) {
+    int k;
+    box_initial_qty[id] = qty;
+    box_rem_qty[id] = qty;
+    for (k = 0; k &lt; MAX_BATCH; k++) {
+        if (k &lt; qty) {
+            box_samples[id][k] = ((seed + k) % CATALOG_SIZE) + 1;
+        } else {
+            box_samples[id][k] = 0;
+        }
+    }
+}
+
+// Limpa os dados da caixa quando ela e descartada e retorna para Idle
+void clear_box_samples(box_id_t id) {
+    int k;
+    box_initial_qty[id] = 0;
+    box_rem_qty[id] = 0;
+    for (k = 0; k &lt; MAX_BATCH; k++) {
+        box_samples[id][k] = 0;
+    }
+}
+
+// Tempo de vida (TTL) da proxima amostra a ser carregada na maquina de analise
+int next_sample_ttl(box_id_t id) {
+    if (box_rem_qty[id] == 0 || box_samples[id][0] == 0) {
+        return 0;
+    }
+    return CATALOG_TTL[box_samples[id][0] - 1];
+}
+
+// Acao de registro de recepcao da caixa no log de auditoria
+void log_reception() {
+    reception_logged = true;
+}
+
+// Acao de leitura dos codigos de barras das amostras da caixa aberta
+void scan_barcodes() {
+    scanned = true;
+}
+
+// Ordena as amostras da caixa ativa do menor para o maior tempo de vida (Insertion Sort)
+void sort_active_box() {
+    int i;
+    int j;
+    int n = box_rem_qty[active_box];
+    sample_ref_t key_ref;
+    int key_ttl;
+    if (ENABLE_SORTING &amp;&amp; active_box &gt; 0) {
+        for (i = 1; i &lt; n; i++) {
+            key_ref = box_samples[active_box][i];
+            key_ttl = CATALOG_TTL[key_ref - 1];
+            j = i - 1;
+            while (j &gt;= 0 &amp;&amp; CATALOG_TTL[box_samples[active_box][j] - 1] &gt; key_ttl) {
+                box_samples[active_box][j + 1] = box_samples[active_box][j];
+                j = j - 1;
+            }
+            box_samples[active_box][j + 1] = key_ref;
+        }
+    }
+    sorted = true;
+}
+
+// Verifica para as queries CTL se as amostras restantes na caixa ativa estao ordenadas por TTL
+bool is_active_box_sorted() {
+    int k;
+    if (!sorted || !ENABLE_SORTING || active_box == 0) {
+        return true;
+    }
+    for (k = 0; k + 1 &lt; box_rem_qty[active_box]; k++) {
+        if (CATALOG_TTL[box_samples[active_box][k] - 1] &gt; CATALOG_TTL[box_samples[active_box][k + 1] - 1]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Remove da caixa a amostra que acabou de ser carregada no analisador
+void pop_sample(box_id_t id) {
+    int k;
+    if (box_rem_qty[id] &gt; 0) {
+        box_rem_qty[id]--;
+        for (k = 0; k &lt; box_rem_qty[id]; k++) {
+            box_samples[id][k] = box_samples[id][k + 1];
+        }
+        box_samples[id][box_rem_qty[id]] = 0;
+    }
+}
+
+void reset_robot_flags() {
+    if (active_box &gt; 0) {
+        clear_box_samples(active_box);
+    }
+    robot_requested = false;
+    reception_logged = false;
+    scanned = false;
+    sorted = false;
+}
+</declaration>
+	<template>
+		<name x="5" y="5">SampleBox</name>
+		<parameter>const box_id_t id</parameter>
+		<declaration>// Relogio individual da caixa: mede o tempo acumulado desde a coleta ate a analise
+clock elapsed_time;</declaration>
+		<location id="id0" x="-260" y="-120">
+			<name x="-280" y="-158">Empty</name>
+		</location>
+		<location id="id1" x="220" y="-120">
+			<name x="184" y="-158">InTransit</name>
+			<label kind="invariant" x="166" y="-102">elapsed_time &lt;= 3</label>
+		</location>
+		<location id="id2" x="220" y="130">
+			<name x="242" y="122">WaitingInLab</name>
+		</location>
+		<location id="id3" x="-260" y="130">
+			<name x="-320" y="122">Open</name>
+		</location>
+		<init ref="id0"/>
+		<transition id="id4">
+			<source ref="id0"/>
+			<target ref="id1"/>
+			<label kind="assignment" x="-108" y="-148">elapsed_time := 0</label>
+		</transition>
+		<transition id="id5">
+			<source ref="id1"/>
+			<target ref="id2"/>
+			<label kind="select" x="240" y="-56">qty : batch_size_t,
+seed : catalog_idx_t</label>
+			<label kind="guard" x="240" y="-12">elapsed_time &gt;= 2</label>
+			<label kind="synchronisation" x="240" y="8">arrive_lab[id]!</label>
+			<label kind="assignment" x="240" y="28">draw_box_samples(id, qty, seed)</label>
+		</transition>
+		<transition id="id6">
+			<source ref="id2"/>
+			<target ref="id3"/>
+			<label kind="synchronisation" x="-52" y="102">open_box[id]?</label>
+		</transition>
+		<transition id="id7">
+			<source ref="id2"/>
+			<target ref="id3"/>
+			<label kind="guard" x="-64" y="158">active_box == id</label>
+			<label kind="synchronisation" x="-52" y="178">human_take?</label>
+			<nail x="0" y="155"/>
+		</transition>
+		<transition id="id8">
+			<source ref="id3"/>
+			<target ref="id3"/>
+			<label kind="guard" x="-368" y="242">elapsed_time &lt;= next_sample_ttl(id)</label>
+			<label kind="synchronisation" x="-312" y="262">load_sample[id]?</label>
+			<label kind="assignment" x="-312" y="282">pop_sample(id)</label>
+			<nail x="-200" y="235"/>
+			<nail x="-320" y="235"/>
+		</transition>
+		<transition id="id9">
+			<source ref="id3"/>
+			<target ref="id3"/>
+			<label kind="guard" x="-572" y="76">elapsed_time &gt; next_sample_ttl(id)</label>
+			<label kind="synchronisation" x="-510" y="96">load_sample[id]?</label>
+			<label kind="assignment" x="-564" y="116">protocol_violation := true,
+pop_sample(id)</label>
+			<nail x="-375" y="175"/>
+			<nail x="-375" y="85"/>
+		</transition>
+		<transition id="id10">
+			<source ref="id3"/>
+			<target ref="id0"/>
+			<label kind="synchronisation" x="-392" y="-8">finish_box[id]?</label>
+		</transition>
+		<transition id="id11">
+			<source ref="id3"/>
+			<target ref="id0"/>
+			<label kind="guard" x="-222" y="-28">active_box == id</label>
+			<label kind="synchronisation" x="-222" y="-8">human_done?</label>
+			<label kind="assignment" x="-222" y="12">clear_box_samples(id)</label>
+			<nail x="-230" y="4"/>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">TrackQueue</name>
+		<declaration>// Fila FIFO inspirada diretamente no Semaphore de train-gate-Fair.xml
+box_slot_t fila[NBOXES];
+int[0, NBOXES] q_size = 0;
+
+void enqueue(box_id_t id) {
+    fila[q_size] = id;
+    q_size++;
+    active_box = fila[0];
+    can_toggle_presence = true;
+}
+
+void dequeue() {
+    int i;
+    q_size--;
+    for (i = 0; i &lt; q_size; i++) {
+        fila[i] = fila[i + 1];
+    }
+    fila[q_size] = 0;
+    active_box = fila[0];
+    can_toggle_presence = true;
+}</declaration>
+		<location id="id12" x="-280" y="-120">
+			<name x="-306" y="-158">Empty</name>
+		</location>
+		<location id="id13" x="220" y="-120">
+			<name x="168" y="-158">BoxAtStation</name>
+			<urgent/>
+		</location>
+		<location id="id14" x="220" y="150">
+			<name x="172" y="172">StationBusy</name>
+		</location>
+		<init ref="id12"/>
+		<transition id="id15">
+			<source ref="id12"/>
+			<target ref="id13"/>
+			<label kind="select" x="-92" y="-182">i : box_id_t</label>
+			<label kind="synchronisation" x="-92" y="-162">arrive_lab[i]?</label>
+			<label kind="assignment" x="-92" y="-142">enqueue(i)</label>
+		</transition>
+		<transition id="id16">
+			<source ref="id13"/>
+			<target ref="id13"/>
+			<label kind="select" x="315" y="-222">i : box_id_t</label>
+			<label kind="synchronisation" x="315" y="-202">arrive_lab[i]?</label>
+			<label kind="assignment" x="315" y="-182">enqueue(i)</label>
+			<nail x="195" y="-215"/>
+			<nail x="300" y="-215"/>
+		</transition>
+		<transition id="id17">
+			<source ref="id13"/>
+			<target ref="id14"/>
+			<label kind="synchronisation" x="78" y="4">req_robot!</label>
+			<nail x="165" y="15"/>
+		</transition>
+		<transition id="id18">
+			<source ref="id13"/>
+			<target ref="id14"/>
+			<label kind="guard" x="288" y="-8">human_present</label>
+			<label kind="synchronisation" x="288" y="12">human_take!</label>
+			<nail x="275" y="15"/>
+		</transition>
+		<transition id="id19">
+			<source ref="id14"/>
+			<target ref="id14"/>
+			<label kind="select" x="315" y="200">i : box_id_t</label>
+			<label kind="synchronisation" x="315" y="220">arrive_lab[i]?</label>
+			<label kind="assignment" x="315" y="240">enqueue(i)</label>
+			<nail x="300" y="245"/>
+			<nail x="195" y="245"/>
+		</transition>
+		<transition id="id20">
+			<source ref="id14"/>
+			<target ref="id12"/>
+			<label kind="guard" x="-162" y="102">q_size == 1</label>
+			<label kind="synchronisation" x="-162" y="122">release_station?</label>
+			<label kind="assignment" x="-162" y="142">dequeue()</label>
+			<nail x="-280" y="150"/>
+		</transition>
+		<transition id="id21">
+			<source ref="id14"/>
+			<target ref="id12"/>
+			<label kind="guard" x="-268" y="6">q_size == 1</label>
+			<label kind="synchronisation" x="-268" y="26">human_done?</label>
+			<label kind="assignment" x="-268" y="46">dequeue()</label>
+			<nail x="-170" y="65"/>
+		</transition>
+		<transition id="id22">
+			<source ref="id14"/>
+			<target ref="id13"/>
+			<label kind="guard" x="-52" y="-36">q_size &gt; 1</label>
+			<label kind="synchronisation" x="-52" y="-16">release_station?</label>
+			<label kind="assignment" x="-52" y="4">dequeue()</label>
+			<nail x="65" y="15"/>
+		</transition>
+		<transition id="id23">
+			<source ref="id14"/>
+			<target ref="id13"/>
+			<label kind="guard" x="392" y="-28">q_size &gt; 1</label>
+			<label kind="synchronisation" x="392" y="-8">human_done?</label>
+			<label kind="assignment" x="392" y="12">dequeue()</label>
+			<nail x="380" y="15"/>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">RobotController</name>
+		<declaration>// Controlador de missao do braco robotico manipulador</declaration>
+		<location id="id24" x="-420" y="-130">
+			<name x="-438" y="-168">Idle</name>
+		</location>
+		<location id="id25" x="-150" y="-130">
+			<name x="-190" y="-168">Requested</name>
+			<urgent/>
+		</location>
+		<location id="id26" x="150" y="-130">
+			<name x="76" y="-168">UnlockingAndLogging</name>
+			<label kind="invariant" x="112" y="-112">op_clk &lt;= 1</label>
+		</location>
+		<location id="id27" x="450" y="-130">
+			<name x="384" y="-168">ScanningBarcodes</name>
+			<label kind="invariant" x="412" y="-112">op_clk &lt;= 1</label>
+		</location>
+		<location id="id28" x="450" y="140">
+			<name x="382" y="160">SortingByLifetime</name>
+			<label kind="invariant" x="412" y="180">op_clk &lt;= 1</label>
+		</location>
+		<location id="id29" x="80" y="140">
+			<name x="24" y="162">LoadingAnalyzer</name>
+			<label kind="invariant" x="42" y="182">op_clk &lt;= 2</label>
+		</location>
+		<location id="id30" x="-420" y="140">
+			<name x="-488" y="160">MissionComplete</name>
+			<committed/>
+		</location>
+		<init ref="id24"/>
+		<transition id="id31">
+			<source ref="id24"/>
+			<target ref="id25"/>
+			<label kind="synchronisation" x="-332" y="-162">req_robot?</label>
+			<label kind="assignment" x="-368" y="-118">robot_requested := true</label>
+		</transition>
+		<transition id="id32">
+			<source ref="id25"/>
+			<target ref="id26"/>
+			<label kind="guard" x="-112" y="-194">robot_authorized &amp;&amp; robot_requested</label>
+			<label kind="synchronisation" x="-82" y="-162">open_box[active_box]!</label>
+			<label kind="assignment" x="-78" y="-118">log_reception(),
+op_clk := 0</label>
+		</transition>
+		<transition id="id33">
+			<source ref="id26"/>
+			<target ref="id27"/>
+			<label kind="guard" x="218" y="-168">op_clk &gt;= 1 &amp;&amp; reception_logged</label>
+			<label kind="assignment" x="248" y="-148">scan_barcodes(),
+op_clk := 0</label>
+		</transition>
+		<transition id="id34">
+			<source ref="id27"/>
+			<target ref="id28"/>
+			<label kind="guard" x="466" y="-26">op_clk &gt;= 1 &amp;&amp; scanned</label>
+			<label kind="assignment" x="466" y="-4">sort_active_box(),
+op_clk := 0</label>
+		</transition>
+		<transition id="id35">
+			<source ref="id28"/>
+			<target ref="id29"/>
+			<label kind="guard" x="212" y="112">op_clk &gt;= 1 &amp;&amp; sorted</label>
+			<label kind="assignment" x="236" y="148">op_clk := 0</label>
+		</transition>
+		<transition id="id36">
+			<source ref="id29"/>
+			<target ref="id29"/>
+			<label kind="guard" x="-32" y="256">box_rem_qty[active_box] &gt; 0 &amp;&amp;
+op_clk &gt;= 1</label>
+			<label kind="synchronisation" x="-12" y="296">load_sample[active_box]!</label>
+			<label kind="assignment" x="36" y="316">op_clk := 0</label>
+			<nail x="145" y="250"/>
+			<nail x="15" y="250"/>
+		</transition>
+		<transition id="id37">
+			<source ref="id29"/>
+			<target ref="id30"/>
+			<label kind="guard" x="-268" y="112">box_rem_qty[active_box] == 0</label>
+			<label kind="synchronisation" x="-252" y="148">finish_box[active_box]!</label>
+		</transition>
+		<transition id="id38">
+			<source ref="id30"/>
+			<target ref="id24"/>
+			<label kind="synchronisation" x="-552" y="-16">release_station!</label>
+			<label kind="assignment" x="-568" y="6">reset_robot_flags()</label>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">HumanOperator</name>
+		<declaration>// Operador humano simplificado: ausente, presente (podendo deixar para o robo) ou trabalhando</declaration>
+		<location id="id39" x="-260" y="-80">
+			<name x="-282" y="-118">Away</name>
+		</location>
+		<location id="id40" x="180" y="-80">
+			<name x="152" y="-118">Present</name>
+		</location>
+		<location id="id41" x="180" y="150">
+			<name x="150" y="172">Working</name>
+			<label kind="invariant" x="142" y="192">op_clk &lt;= 2</label>
+		</location>
+		<init ref="id39"/>
+		<transition id="id42">
+			<source ref="id39"/>
+			<target ref="id40"/>
+			<label kind="guard" x="-128" y="-176">can_toggle_presence</label>
+			<label kind="assignment" x="-162" y="-156">human_present := true,
+can_toggle_presence := false</label>
+			<nail x="-40" y="-135"/>
+		</transition>
+		<transition id="id43">
+			<source ref="id40"/>
+			<target ref="id39"/>
+			<label kind="guard" x="-128" y="-22">can_toggle_presence</label>
+			<label kind="assignment" x="-162" y="-2">human_present := false,
+can_toggle_presence := false</label>
+			<nail x="-40" y="-25"/>
+		</transition>
+		<transition id="id44">
+			<source ref="id40"/>
+			<target ref="id41"/>
+			<label kind="synchronisation" x="242" y="12">human_take?</label>
+			<label kind="assignment" x="242" y="32">op_clk := 0</label>
+			<nail x="235" y="35"/>
+		</transition>
+		<transition id="id45">
+			<source ref="id41"/>
+			<target ref="id40"/>
+			<label kind="guard" x="22" y="12">op_clk &gt;= 1</label>
+			<label kind="synchronisation" x="22" y="32">human_done!</label>
+			<nail x="125" y="35"/>
+		</transition>
+	</template>
+	<system>// Instanciacao dos processos do sistema
+system SampleBox, TrackQueue, RobotController, HumanOperator;
+</system>
+	<queries>
+		<query>
+			<formula>A[] not deadlock</formula>
+			<comment>[Cap. 3.1 - Ausencia de Deadlock] O sistema nunca atinge um estado bloqueado.</comment>
+		</query>
+		<query>
+			<formula>A[] not ((RobotController.UnlockingAndLogging or RobotController.ScanningBarcodes or RobotController.SortingByLifetime or RobotController.LoadingAnalyzer) and HumanOperator.Working)</formula>
+			<comment>[Safety / Exclusao Mutua] O robo e o operador humano nunca manipulam uma caixa ao mesmo tempo.</comment>
+		</query>
+		<query>
+			<formula>A[] (RobotController.UnlockingAndLogging imply (robot_authorized and robot_requested))</formula>
+			<comment>[Safety / Controle de Acesso] O robo somente abre uma caixa quando possui autorizacao e foi solicitado.</comment>
+		</query>
+		<query>
+			<formula>A[] ((RobotController.ScanningBarcodes or RobotController.SortingByLifetime or RobotController.LoadingAnalyzer) imply reception_logged)</formula>
+			<comment>[Safety / Registro em Log] O robo nunca escaneia, ordena ou carrega amostras sem antes executar a acao de log de recepcao.</comment>
+		</query>
+		<query>
+			<formula>A[] (RobotController.LoadingAnalyzer imply is_active_box_sorted())</formula>
+			<comment>[Safety / Ordem de Manipulacao] Durante a insercao no analisador, as amostras na caixa estao ordenadas do menor para o maior tempo de vida.</comment>
+		</query>
+		<query>
+			<formula>A[] not protocol_violation</formula>
+			<comment>[Safety Temporal - Protocolo Laboratorial] Nenhuma amostra expira antes de ser carregada na maquina de analise.</comment>
+		</query>
+		<query>
+			<formula>A[] (TrackQueue.q_size &gt;= 0 and TrackQueue.q_size &lt;= NBOXES)</formula>
+			<comment>[Safety / Fila FIFO] A ocupacao da esteira nunca ultrapassa os limites validos.</comment>
+		</query>
+		<query>
+			<formula>SampleBox(1).WaitingInLab --&gt; SampleBox(1).Open</formula>
+			<comment>[Liveness / Fairness - Caixa 1] Toda vez que a Caixa 1 aguarda no laboratorio, ela eventualmente e aberta e atendida (sem starvation).</comment>
+		</query>
+		<query>
+			<formula>SampleBox(2).WaitingInLab --&gt; SampleBox(2).Open</formula>
+			<comment>[Liveness / Fairness - Caixa 2] Toda vez que a Caixa 2 aguarda no laboratorio, ela eventualmente e aberta e atendida (fila FIFO).</comment>
+		</query>
+		<query>
+			<formula>SampleBox(1).Open --&gt; SampleBox(1).Idle</formula>
+			<comment>[Liveness - Descarte e Reciclagem] Toda caixa aberta tem o ciclo concluido e retorna ao estado Idle.</comment>
+		</query>
+		<query>
+			<formula>RobotController.Requested --&gt; RobotController.MissionComplete</formula>
+			<comment>[Liveness da Missao Robotica] Sempre que solicitado, o robo conclui integralmente a manipulacao ate a entrega ao analisador.</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; (RobotController.MissionComplete and box_initial_qty[active_box] == MAX_BATCH)</formula>
+			<comment>[Reachability - Robo] O robo consegue concluir com sucesso uma caixa com lote maximo de amostras sorteadas.</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; (HumanOperator.Present and RobotController.UnlockingAndLogging)</formula>
+			<comment>[Reachability - Delegacao ao Robo] Mesmo com o humano Present, ele pode deixar a caixa para o braco robotico manipular.</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; HumanOperator.Working</formula>
+			<comment>[Reachability - Atendimento Humano] O operador humano tambem pode assumir e analisar uma caixa quando Present.</comment>
+		</query>
+	</queries>
+</nta>

@@ -1,0 +1,33 @@
+\begin{figure}[htbp]
+\centering
+\resizebox{0.78\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    loc/.style={circle, draw=black!80, thick, minimum size=0.92cm, fill=gray!6, font=\footnotesize\bfseries},
+    initloc/.style={loc, double, double distance=1.6pt, fill=blue!8},
+    edg/.style={->, thick, draw=black!75},
+    inv/.style={font=\scriptsize\ttfamily, text=magenta!75!black}
+]
+    \node[initloc, label={[font=\small\bfseries]above:idle}] (idl) at (0, 0) {};
+    \node[loc, label={[font=\small\bfseries]above:in\_transit},
+          label={[inv]below:elapsed\_time[id] <= 3}] (trn) at (5.4, 0) {};
+    \node[loc, label={[font=\small\bfseries]above:at\_lab}] (lab) at (12.8, 0) {};
+
+    \draw[edg] (idl) -- (trn)
+        node[midway, above=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{dispatch[id]?}}};
+
+    \draw[edg] (trn) -- (lab)
+        node[midway, above=3pt, align=center] {
+            {\color{green!45!black}\scriptsize\texttt{elapsed\_time[id] >= 2}}\\[-1pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[id]!}}
+        };
+
+    \draw[edg] (lab.south) .. controls (9.6, -1.6) and (3.2, -1.6) .. (idl.south)
+        node[midway, below=2pt, align=center] {
+            {\color{cyan!60!blue}\scriptsize\texttt{finish\_box[id]?}} \quad\textit{ou}\quad ({\color{green!45!black}\scriptsize\texttt{active\_box == id}} / {\color{cyan!60!blue}\scriptsize\texttt{human\_done?}})
+        };
+\end{tikzpicture}%
+}
+\caption{Autômato \texttt{Transport(id)} (\texttt{idle} $\to$ \texttt{in\_transit} $\to$ \texttt{at\_lab}): transporte físico na esteira automatizada sincronizado com as fronteiras de trancamento de \texttt{SampleBox(id)} (\texttt{REQ-03}).}
+\label{fig:transport}
+\end{figure}

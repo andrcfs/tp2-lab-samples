@@ -1,0 +1,58 @@
+\begin{figure}[htbp]
+\centering
+\resizebox{0.80\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    loc/.style={circle, draw=black!80, thick, minimum size=0.9cm, fill=gray!6, font=\small\bfseries},
+    initloc/.style={loc, double, double distance=1.6pt, fill=blue!8},
+    urgloc/.style={loc, fill=orange!12},
+    edg/.style={->, thick, draw=black!75}
+]
+    \node[initloc, label={[font=\small\bfseries]above:Empty}] (emp) at (0, 1.6) {};
+    \node[urgloc, label={[font=\small\bfseries]above:BoxAtStation}] (atst) at (6.6, 1.6) {U};
+    \node[loc, label={[font=\small\bfseries]below:StationBusy}] (busy) at (6.6, -1.5) {};
+
+    \draw[edg] (emp) -- (atst)
+        node[midway, above=1pt, align=center] {
+            {\color{olive!75!black}\scriptsize\texttt{i:box\_id\_t}} / {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[i]?}} / {\color{blue!65!black}\scriptsize\texttt{enqueue(i)}}
+        };
+
+    \draw[edg] (atst) .. controls (7.9, 2.5) and (8.8, 1.6) .. (atst)
+        node[midway, right=2pt, align=left] {
+            {\color{olive!75!black}\scriptsize\texttt{i:box\_id\_t}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[i]?}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{enqueue(i)}}
+        };
+
+    \draw[edg] (atst) .. controls (6.0, 0.3) and (6.0, -0.2) .. (busy)
+        node[midway, left=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{req\_robot!}}};
+
+    \draw[edg] (atst) .. controls (7.2, 0.3) and (7.2, -0.2) .. (busy)
+        node[midway, right=2pt, align=left] {
+            {\color{green!45!black}\scriptsize\texttt{human\_present}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{human\_take!}}
+        };
+
+    \draw[edg] (busy) .. controls (8.8, -1.5) and (7.9, -2.4) .. (busy)
+        node[midway, right=2pt, align=left] {
+            {\color{olive!75!black}\scriptsize\texttt{i:box\_id\_t}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[i]?}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{enqueue(i)}}
+        };
+
+    \draw[edg] (busy) .. controls (4.6, -0.6) and (4.6, 0.7) .. (atst)
+        node[midway, left=2pt, align=right] {
+            {\color{green!45!black}\scriptsize\texttt{q\_size > 1}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{release\_station? / human\_done?}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{dequeue()}}
+        };
+
+    \draw[edg] (busy) -- (0, -1.5) -- (emp)
+        node[pos=0.22, below=1pt, align=center] {
+            {\color{green!45!black}\scriptsize\texttt{q\_size == 1}} / {\color{cyan!60!blue}\scriptsize\texttt{release\_station? / human\_done?}} / {\color{blue!65!black}\scriptsize\texttt{dequeue()}}
+        };
+\end{tikzpicture}%
+}
+\caption{Autômato \texttt{TrackQueue}: controle da esteira e árbitro com fila FIFO justa.}
+\label{fig:trackqueue}
+\end{figure}

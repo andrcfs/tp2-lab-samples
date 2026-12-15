@@ -1,0 +1,89 @@
+% ============================================================================
+% sbc-template.sty - Estilo padrao de artigos da Sociedade Brasileira de Computacao (SBC)
+% Compativel com pdfLaTeX no Overleaf (papel A4, margens oficiais SBC)
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{sbc-template}[2024/01/01 SBC Conference Proceedings Style]
+
+\RequirePackage[a4paper,top=3.5cm,bottom=2.5cm,left=3.0cm,right=3.0cm]{geometry}
+\RequirePackage{mathptmx}
+\RequirePackage{helvet}
+\RequirePackage{courier}
+\RequirePackage{titlesec}
+\RequirePackage{caption}
+
+\pagestyle{empty}
+\setlength{\parindent}{0.5cm}
+\setlength{\parskip}{4pt}
+
+% Macros de autoria e afiliacao da SBC
+\newcommand{\inst}[1]{\unskip$^{#1}$}
+\newcommand{\nextinstitute}{\par\vspace{4pt}}
+\newcommand{\email}[1]{\\\texttt{#1}}
+
+\newcommand{\@address}{}
+\newcommand{\address}[1]{\renewcommand{\@address}{#1}}
+
+% Formatacao do bloco de titulo padrao SBC
+\renewcommand{\maketitle}{%
+  \begingroup
+  \centering
+  \vspace*{0pt}%
+  {\fontsize{16}{19}\selectfont\bfseries \@title \par}%
+  \vspace{12pt}%
+  {\fontsize{12}{14}\selectfont\bfseries \@author \par}%
+  \vspace{8pt}%
+  {\fontsize{10}{12}\selectfont \@address \par}%
+  \vspace{12pt}%
+  \endgroup
+  \thispagestyle{empty}%
+}
+
+% Ambientes Abstract (ingles) e Resumo (portugues) - 1a pagina, recuo lateral 0.8cm
+\renewenvironment{abstract}{%
+  \begin{list}{}{%
+    \setlength{\leftmargin}{0.8cm}%
+    \setlength{\rightmargin}{0.8cm}%
+    \setlength{\topsep}{4pt}%
+    \setlength{\parsep}{0pt}%
+  }%
+  \item\relax
+  \fontsize{10}{12}\selectfont
+  \textbf{\textit{Abstract.}}\hspace{0.4em}\itshape
+}{%
+  \end{list}\vspace{4pt}%
+}
+
+\newenvironment{resumo}{%
+  \begin{list}{}{%
+    \setlength{\leftmargin}{0.8cm}%
+    \setlength{\rightmargin}{0.8cm}%
+    \setlength{\topsep}{4pt}%
+    \setlength{\parsep}{0pt}%
+  }%
+  \item\relax
+  \fontsize{10}{12}\selectfont
+  \textbf{\textit{Resumo.}}\hspace{0.4em}\itshape
+}{%
+  \end{list}\vspace{8pt}%
+}
+
+% Formatacao das secoes numeradas com ponto (padrao SBC: "1. Introducao", "1.1. Subsecao")
+\titleformat{\section}
+  {\fontsize{13}{15}\selectfont\bfseries}
+  {\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{12pt}{4pt}
+
+\titleformat{\subsection}
+  {\fontsize{12}{14}\selectfont\bfseries}
+  {\thesubsection.}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{10pt}{3pt}
+
+\titleformat{\subsubsection}
+  {\fontsize{11}{13}\selectfont\bfseries\itshape}
+  {\thesubsubsection.}{0.5em}{}
+\titlespacing*{\subsubsection}{0pt}{8pt}{2pt}
+
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+
+\endinput

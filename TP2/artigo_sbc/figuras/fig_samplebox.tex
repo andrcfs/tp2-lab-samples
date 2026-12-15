@@ -1,0 +1,55 @@
+\begin{figure}[htbp]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    loc/.style={circle, draw=black!80, thick, minimum size=0.92cm, fill=gray!6, font=\footnotesize\bfseries},
+    initloc/.style={loc, double, double distance=1.6pt, fill=blue!8},
+    edg/.style={->, thick, draw=black!75}
+]
+    \node[initloc, label={[font=\small\bfseries]above:empty}] (emp) at (0, 2.0) {};
+    \node[loc, label={[font=\small\bfseries]above:locked}] (lck) at (11.2, 2.0) {};
+    \node[loc, label={[font=\small\bfseries]above:open}] (opn) at (5.6, -1.5) {};
+
+    \draw[edg] (emp) -- (lck)
+        node[midway, above=4pt, align=center] {
+            {\color{olive!75!black}\scriptsize\texttt{qty:batch\_size\_t, seed:catalog\_idx\_t}} / {\color{cyan!60!blue}\scriptsize\texttt{dispatch[id]!}}\\[-1pt]
+            {\color{blue!65!black}\scriptsize\texttt{elapsed\_time[id]:=0, draw\_box\_samples(id, qty, seed)}}
+        };
+
+    \draw[edg] ([xshift=-3pt]lck.south west) -- ([xshift=3pt]opn.north east)
+        node[pos=0.35, above left=1pt] {{\color{cyan!60!blue}\scriptsize\texttt{open\_box[id]?}}};
+
+    \draw[edg] (lck.south) .. controls (10.6, -0.5) and (8.4, -1.3) .. (opn.east)
+        node[midway, below right=1pt, align=left] {
+            {\color{green!45!black}\scriptsize\texttt{active\_box == id}} / {\color{cyan!60!blue}\scriptsize\texttt{human\_take?}}
+        };
+
+    \draw[edg] ([xshift=3pt]opn.north west) -- ([xshift=-3pt]emp.south east)
+        node[pos=0.65, above right=1pt, align=left] {
+            {\color{cyan!60!blue}\scriptsize\texttt{finish\_box[id]?}}\\[-1pt]
+            {\color{blue!65!black}\scriptsize\texttt{clear\_box\_samples(id)}}
+        };
+
+    \draw[edg] (opn.west) .. controls (2.8, -1.3) and (0.6, -0.5) .. (emp.south)
+        node[midway, below left=1pt, align=right] {
+            {\color{green!45!black}\scriptsize\texttt{active\_box == id}} / {\color{cyan!60!blue}\scriptsize\texttt{human\_done?}}\\[-1pt]
+            {\color{blue!65!black}\scriptsize\texttt{clear\_box\_samples(id)}}
+        };
+
+    \draw[edg] (opn.south west) .. controls (3.6, -3.1) and (5.0, -3.1) .. ([xshift=-3pt]opn.south)
+        node[midway, below left=2pt, align=right] {
+            {\color{green!45!black}\scriptsize\texttt{elapsed\_time[id] <= next\_sample\_ttl(id)}}\\[-1pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{load\_sample[id]?}} / {\color{blue!65!black}\scriptsize\texttt{pop\_sample(id)}}
+        };
+
+    \draw[edg, draw=red!70!black] ([xshift=3pt]opn.south) .. controls (6.2, -3.1) and (7.6, -3.1) .. (opn.south east)
+        node[midway, below right=2pt, align=left] {
+            {\color{red!75!black}\scriptsize\texttt{elapsed\_time[id] > next\_sample\_ttl(id)}} / {\color{cyan!60!blue}\scriptsize\texttt{load\_sample[id]?}}\\[-1pt]
+            {\color{blue!65!black}\scriptsize\texttt{protocol\_violation:=true, pop\_sample(id)}}
+        };
+\end{tikzpicture}%
+}
+\caption{Autômato \texttt{SampleBox(id)} (\texttt{empty} $\to$ \texttt{locked} $\to$ \texttt{open} $\to$ \texttt{empty}): disparo da missão com sorteio de $1\text{ a }4$ amostras, início do \textit{lifespan} (\texttt{elapsed\_time[id]}) e verificação de validade biológica na carga.}
+\label{fig:samplebox}
+\end{figure}

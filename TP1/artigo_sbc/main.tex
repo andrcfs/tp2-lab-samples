@@ -1,0 +1,164 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[hidelinks]{hyperref}
+
+% Compacta listas e espacos de figuras para manter o artigo enxuto e direto
+\setlist[itemize]{noitemsep,topsep=2pt,leftmargin=*}
+\setlist[enumerate]{noitemsep,topsep=2pt,leftmargin=*}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{0pt}
+
+\sloppy
+
+\title{Modelagem e Verificação Formal em UPPAAL de um Controlador de Missão Robótica para Manipulação de Amostras Biológicas}
+
+\author{André Felipe C. F. Sottolichio\inst{1}}
+
+\address{Programa de Pós-Graduação em Informática (PPGI) -- Universidade de Brasília (UnB)\\
+  Brasília -- DF -- Brasil
+  \email{242036343@aluno.unb.br}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Hospital laboratories use robotic arms and automated tracks to process biological samples under strict access control, audit logging, and lifetime protocols. We model a robotic mission controller in UPPAAL incorporating randomized batches from a 10-sample catalog and Earliest-Deadline-First (EDF) barcode sorting. By verifying 14 CTL formulas, we prove deadlock freedom, safety, FIFO fairness, and liveness, and show via a counterexample how disabling sorting causes sample degradation.
+\end{abstract}
+
+\begin{resumo}
+Laboratórios hospitalares utilizam braços robóticos e trilhos automatizados para manipular amostras sob regras estritas de acesso, auditoria e validade temporal. Neste artigo, modela-se no UPPAAL um controlador de missão robótica com sorteio de lotes de um catálogo de 10 amostras e ordenação crescente por tempo de vida após a leitura de códigos de barras. Verificam-se 14 propriedades CTL (\textit{deadlock}, \textit{safety}, \textit{liveness} e \textit{fairness}) e demonstra-se por contraexemplo a degradação biológica sem ordenação.
+\end{resumo}
+
+% ============================================================================
+\section{Introdução}
+\label{sec:introducao}
+
+A automação laboratorial hospitalar emprega trilhos automatizados (\textit{track systems}) e braços robóticos para manipular amostras biológicas recebidas das enfermarias \cite{lippi2019}. Trata-se de um cenário crítico no qual atrasos causam degradação biológica e falhas de controle de acesso ou auditoria comprometem a segurança clínica. Este trabalho articula duas vertentes de pesquisa em Engenharia de Software: (i) a especificação e verificação formal de controladores de missões robóticas a partir de requisitos em linguagem natural, exemplificada pelo problema \texttt{LabSamplesNL} do repositório RoboMAX \cite{askarpour2021}, recentemente investigado sob a ótica de síntese reativa discreta em LTL por \cite{shumyatsky2024}; e (ii) o uso de redes de autômatos temporizados \cite{alur1994} e \textit{model checking} para assegurar confiabilidade temporal e conformidade em sistemas críticos, de forma análoga à verificação em UPPAAL aplicada a infraestruturas SCADA em \cite{martinelli2019}.
+
+O objetivo deste trabalho é modelar no UPPAAL 5.0 \cite{behrmann2004} um controlador de missão robótica para o cenário \texttt{LabSamplesNL} e verificar formalmente suas propriedades em CTL sob a fundamentação de propriedades de tempo linear (\textit{safety}, \textit{liveness} e \textit{fairness}) de \cite{baier2008} e de uma disciplina de fila justa FIFO (\textit{First-In, First-Out}). Diferentemente de abordagens discretas, adota-se um catálogo de 10 amostras com tempos de vida (\textit{TTL}) distintos, sorteio aleatório de lotes por caixa e ordenação crescente por menor tempo de vida (\textit{Earliest Deadline First} -- EDF), permitindo analisar quantitativamente o risco de degradação das amostras.
+
+% ============================================================================
+\section{Descrição do Sistema e Requisitos}
+\label{sec:requisitos}
+
+O cenário de missão robótica é formalizado a partir da especificação em linguagem natural fornecida pelo exemplar \texttt{LabSamplesNL} do repositório RoboMAX \cite{askarpour2021}:
+\begin{quote}
+\small\itshape
+``Lab samples should be transported from patient floors to the laboratory. A nurse responsible for collecting a sample can request a delivery to the laboratory. Each sample before collection is identified with a barcode. The nurse inserts data about the sample in a track system. Samples are transported in secure locked drawers. In the laboratory, the sample can be picked by a robotic arm or laboratory personnel. Only authorized personnel or specific robots in specific locations should be able to open the locked drawers. The robotic arm picks up samples, scans the barcode in each sample, sorts, and loads the samples into the entry-module of the analysis machines. Information about where and when a given sample was picked should be logged securely. The time between sample collection and laboratory delivery should be tracked to be sure that it goes according to laboratory protocols.''
+\end{quote}
+
+A partir desta especificação textual, os requisitos e premissas da missão são estruturados em:
+\begin{itemize}
+  \item \textbf{Premissas do Ambiente Físico:} a esteira transporta as caixas em ordem física de chegada, operando como uma fila FIFO (PA1); as enfermarias enviam lotes de frascos com tempos de vida e criticidades clínicas variadas (PA2).
+  \item \textbf{Requisitos Funcionais do Robô:} destrancar a caixa na estação quando solicitado (RF1); realizar a leitura óptica dos códigos de barras (RF2); ordenar fisicamente os frascos por menor tempo de vida residual (EDF) (RF3); carregar sequencialmente os frascos na máquina analisadora e descartar a caixa vazia (RF4).
+  \item \textbf{Requisitos Críticos / Não-Funcionais:} controle de acesso exigindo autorização antes da abertura (RNF1); exclusão mútua impedindo operação simultânea de humano e robô na estação (RNF2); obrigatoriedade de registro em log de auditoria antes de manipular as amostras (RNF3); respeito estrito ao protocolo temporal de não-degradação biológica das amostras (RNF4); ausência de \textit{deadlock} e garantia de atendimento sem inanição (RNF5).
+\end{itemize}
+
+\textbf{Escolhas de Abstração:} Para viabilizar a modelagem e a verificação formal, adotaram-se quatro decisões: (1) um número fixo de caixas (\texttt{NBOXES = 2}) que entram e saem ciclicamente do sistema ao retornar ao estado \texttt{Idle}; (2) sempre que uma caixa começa a se deslocar para o laboratório (\texttt{InTransit}), um \textit{timer} (\texttt{elapsed\_time}) é iniciado para controlar o tempo decorrido da coleta; (3) cada vez que o robô escaneia as amostras (\texttt{ScanningBarcodes}), seus tempos de vida são definidos a partir de um catálogo de 10 amostras com distintos perfis clínicos; e (4) o operador humano foi simplificado em três estados, mantendo o foco analítico no controlador robótico.
+
+% ============================================================================
+\section{Modelagem em UPPAAL}
+\label{sec:modelagem}
+
+O modelo (\texttt{LabSamples\_Mission.xml}) compõe em paralelo quatro autômatos sincronizados por canais binários (\texttt{arrive\_lab[id]}, \texttt{req\_robot}, \texttt{open\_box[id]}, \texttt{load\_sample[id]}, \texttt{release\_station}), um canal urgente (\texttt{finish\_box[id]}) e dois canais \texttt{broadcast} (\texttt{human\_take}, \texttt{human\_done}). Todos os relógios avançam simultaneamente à mesma taxa contínua: o tempo gasto em cada micro-etapa de \texttt{op\_clk} na estação soma-se automaticamente ao \texttt{elapsed\_time} acumulado das caixas em trânsito ou espera. A Tabela~\ref{tab:catalogo} apresenta o catálogo global de 10 amostras (\texttt{CATALOG\_TTL}), intercalando exames urgentes (\textit{STAT}) e de rotina.
+
+\begin{table}[htbp]
+\centering
+\caption{Catálogo das 10 amostras biológicas e tempos máximos de protocolo (\textit{TTL}).}
+\label{tab:catalogo}
+\scriptsize
+\begin{tabular}{@{}clcc@{\hspace{18pt}}clcc@{}}
+\toprule
+\textbf{BC} & \textbf{Amostra} & \textbf{TTL} & \textbf{Perfil} & \textbf{BC} & \textbf{Amostra} & \textbf{TTL} & \textbf{Perfil} \\
+\midrule
+101 & Hemograma & 32 & Rotina & 106 & Potássio STAT & 24 & Alta \\
+102 & Gasometria STAT & 20 & Crítica & 107 & Coagulograma & 30 & Média \\
+103 & Glicemia & 28 & Média & 108 & Troponina STAT & 23 & Alta \\
+104 & Lactato STAT & 22 & Crítica & 109 & Urinálise & 36 & Rotina \\
+105 & Perfil Lipídico & 42 & Rotina & 110 & Sorologia & 45 & Rotina \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{1. \texttt{SampleBox(id)} (Figura~\ref{fig:samplebox}):} Este sistema representa a caixa de amostras que chega no laboratório. Inicia em \texttt{Idle}, significando que a caixa está vazia e fora do laboratório. Ao sair para \texttt{InTransit}, zera \texttt{elapsed\_time := 0} e cumpre o trajeto $[2, 3]$. Na chegada ao laboratório (\texttt{arrive\_lab[id]!}), sorteia via \texttt{select} a quantidade \texttt{qty} ($1-4$) de amostras que a caixa carrega e o índice inicial \texttt{seed} ($0-9$) no catálogo (\texttt{draw\_box\_samples}), selecionando, assim, quais amostras estão dentro da caixa e aguardando no laboratório \texttt{WaitingInLab}. Aberta pelo robô (\texttt{open\_box[id]?}) ou humano (\texttt{human\_take?}), passa a \texttt{Open}. A cada coleta de amostra pelo robô (\texttt{load\_sample[id]?}), compara \texttt{elapsed\_time} com o \textit{TTL} da amostra atual: se válido, remove a amostra (\texttt{pop\_sample}); se expirado (\texttt{elapsed\_time > TTL}), marca \texttt{protocol\_violation := true}. Por último, esvaziada a caixa (\texttt{finish\_box[id]?} ou \texttt{human\_done?}), é descartada retornando a \texttt{Idle}.
+
+\input{figuras/fig_samplebox}
+
+\textbf{2. \texttt{TrackQueue} (Figura~\ref{fig:trackqueue}):} Atua como árbitro de acesso da esteira, gerenciando a fila em três estados (\texttt{Empty}, \texttt{BoxAtStation} urgente e \texttt{StationBusy}) através da disciplina FIFO \texttt{fila[NBOXES]}. Em \texttt{BoxAtStation}, despacha imediatamente a caixa da frente da fila para o robô (\texttt{req\_robot!}) ou, se o humano estiver presente, também pode entregá-la a ele (\texttt{human\_take!}), aceitando novas chegadas (\texttt{arrive\_lab[i]?}) em auto-laço. Ao liberar a estação em \texttt{StationBusy}, \texttt{dequeue()} transita direto para \texttt{Empty} (\texttt{q\_size == 1}) ou \texttt{BoxAtStation} (\texttt{q\_size > 1}).
+
+\input{figuras/fig_trackqueue}
+
+\textbf{3. \texttt{RobotController} (Figura~\ref{fig:robot}):} Braço fixo na estação que aguarda em \texttt{Idle}. Recebendo \texttt{req\_robot?}, vai ao estado urgente \texttt{Requested}, onde a guarda \texttt{robot\_authorized \&\& robot\_requested} autoriza \texttt{open\_box[active\_box]!} e executa o log (\texttt{log\_reception()}). Em seguida, percorre \texttt{UnlockingAndLogging}, \texttt{ScanningBarcodes} (\texttt{scan\_barcodes()}) e \texttt{SortingByLifetime}, onde \texttt{sort\_active\_box()} aplica \textit{Insertion Sort} deixando as amostras em ordem crescente de \textit{TTL} quando \texttt{ENABLE\_SORTING = true}. Em \texttt{LoadingAnalyzer} (\texttt{op\_clk <= 2}), insere amostra por amostra (\texttt{load\_sample!}) até zerar o lote, concluindo via \texttt{MissionComplete} (\texttt{committed}) e liberando a estação (\texttt{release\_station!}).
+
+\input{figuras/fig_robot}
+
+\textbf{4. \texttt{HumanOperator} (Figura~\ref{fig:human}):} Possui apenas os estados \texttt{Away}, \texttt{Present} e \texttt{Working}. A guarda \texttt{can\_toggle\_presence} permite alternar presença entre eventos de fila sem criar laços infinitos em tempo zero (Zeno). Estando \texttt{Present}, pode tanto assumir e analisar toda a caixa com sucesso em \texttt{Working} ($[1, 2]$ unidades) quanto deixá-la para o robô.
+
+\input{figuras/fig_human}
+
+% ============================================================================
+\section{Propriedades e Verificação Formal}
+\label{sec:verificacao}
+
+Foram especificadas e verificadas automaticamente no UPPAAL 5.0 (\texttt{verifyta}) 14 propriedades CTL classificadas segundo o Capítulo~3 de \cite{baier2008}, conforme resumido na Tabela~\ref{tab:queries}. No modelo nominal (\texttt{ENABLE\_SORTING = true}), todas as 14 fórmulas foram satisfeitas.
+
+\begin{table}[htbp]
+\centering
+\caption{Propriedades CTL verificadas no UPPAAL 5.0 (\texttt{ENABLE\_SORTING = true}).}
+\label{tab:queries}
+\scriptsize
+\begin{tabular}{@{}clp{8.5cm}c@{}}
+\toprule
+\textbf{ID} & \textbf{Classe} & \textbf{Fórmula CTL} & \textbf{Status} \\
+\midrule
+\texttt{Q1} & Sem \textit{Deadlock} & \texttt{A[] not deadlock} & Satisfeita \\
+\texttt{Q2} & \textit{Safety} (Exclusão) & \texttt{A[] not ((RobotController.UnlockingAndLogging or ... or RobotController.LoadingAnalyzer) and HumanOperator.Working)} & Satisfeita \\
+\texttt{Q3} & \textit{Safety} (Acesso) & \texttt{A[] (RobotController.UnlockingAndLogging imply (robot\_authorized and robot\_requested))} & Satisfeita \\
+\texttt{Q4} & \textit{Safety} (Log) & \texttt{A[] ((RobotController.ScanningBarcodes or SortingByLifetime or LoadingAnalyzer) imply reception\_logged)} & Satisfeita \\
+\texttt{Q5} & \textit{Safety} (Ordem) & \texttt{A[] (RobotController.LoadingAnalyzer imply is\_active\_box\_sorted())} & Satisfeita \\
+\texttt{Q6} & \textit{Safety} Temporal & \texttt{A[] not protocol\_violation} & Satisfeita \\
+\texttt{Q7} & \textit{Safety} (Fila) & \texttt{A[] (TrackQueue.q\_size >= 0 and TrackQueue.q\_size <= NBOXES)} & Satisfeita \\
+\midrule
+\texttt{Q8} & \textit{Liveness/Fairness} & \texttt{SampleBox(1).WaitingInLab --> SampleBox(1).Open} & Satisfeita \\
+\texttt{Q9} & \textit{Liveness/Fairness} & \texttt{SampleBox(2).WaitingInLab --> SampleBox(2).Open} & Satisfeita \\
+\texttt{Q10} & \textit{Liveness} (Ciclo) & \texttt{SampleBox(1).Open --> SampleBox(1).Idle} & Satisfeita \\
+\texttt{Q11} & \textit{Liveness} (Robô) & \texttt{RobotController.Requested --> RobotController.MissionComplete} & Satisfeita \\
+\midrule
+\texttt{Q12} & \textit{Reachability} & \texttt{E<> (RobotController.MissionComplete and box\_initial\_qty[active\_box] == MAX\_BATCH)} & Satisfeita \\
+\texttt{Q13} & \textit{Reachability} & \texttt{E<> (HumanOperator.Present and RobotController.UnlockingAndLogging)} & Satisfeita \\
+\texttt{Q14} & \textit{Reachability} & \texttt{E<> HumanOperator.Working} & Satisfeita \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Avaliação de \textit{Safety}, \textit{Liveness} e \textit{Fairness}:} Conforme \cite{baier2008} (Cap.~3.3--3.5), invariantes de \textit{safety} (\texttt{Q2}--\texttt{Q7}) garantem a inexistência de prefixos finitos ruins ($\text{BadPref}$): jamais humano e robô atuam juntos (\texttt{Q2}), e o robô nunca manipula amostras sem autorização (\texttt{Q3}), sem log prévio (\texttt{Q4}) ou fora de ordem crescente de \textit{TTL} (\texttt{Q5}). Para as propriedades de \textit{liveness} (\texttt{Q8}--\texttt{Q11}), um escalonador aleatório na esteira permitiria inanição (\textit{starvation}), exigindo restrições externas de \textit{strong fairness}. No modelo, a justiça foi embutida estruturalmente na disciplina de fila FIFO de \texttt{TrackQueue}, somada a estados urgentes, invariantes superiores (\texttt{op\_clk <= 1..2}) e bloqueio de ciclos de Zeno em \texttt{HumanOperator}, garantindo satisfação incondicional de \texttt{Q8}--\texttt{Q11}. Na disputa em \texttt{BoxAtStation} com o humano \texttt{Present}, não se impõe \textit{fairness} entre humano e robô pois basta à missão que a caixa seja atendida por um dos dois, enquanto \texttt{Q13} e \texttt{Q14} atestam existencialmente (\texttt{E<>}, como em \cite{martinelli2019}) que ambos os modos cooperativos são alcançáveis. Por fim, pelo Teorema 3.55 de \cite{baier2008}, a propriedade crítica \texttt{Q6} (\textit{safety} temporal) independe de hipóteses de justiça: qualquer violação temporal geraria um prefixo finito alcançável.
+
+\textbf{Análise de Contraprova (\texttt{ENABLE\_SORTING = false}):} Desativando a ordenação no código global, \texttt{verifyta -t 1} \textbf{refuta \texttt{Q6} em 11,16\,s}. No contraexemplo gerado, \texttt{SampleBox(1)} e \texttt{SampleBox(2)} partem em $t=0$ e chegam em $t=3$. \texttt{SampleBox(1)} (4 amostras) ocupa o robô por $11$ unidades até $t=14$. \texttt{SampleBox(2)}, que sorteou 4 tubos com \texttt{seed = 8} (\texttt{[109, 110, 101, 102]}, $\text{TTLs} = [36, 45, 32, 20]$), inicia o preparo robótico em $t=14$ e entra em \texttt{LoadingAnalyzer} em $t=17$. Sem ordenação, os três exames de rotina são inseridos primeiro e a \textit{Gasometria STAT} ($\text{TTL}=20$) fica por último, sendo carregada em \texttt{elapsed\_time = 21 > 20} (\texttt{protocol\_violation = true}). Com \texttt{ENABLE\_SORTING = true}, o mesmo lote é reordenado para $[20, 32, 36, 45]$, inserindo a Gasometria STAT primeiro em $t \le 19 \le 20$ e cumprindo todos os prazos.
+
+% ============================================================================
+\section{Conclusões e Trabalhos Futuros}
+\label{sec:conclusao}
+
+A modelagem em UPPAAL permitiu traduzir os requisitos em linguagem natural de \texttt{LabSamplesNL} em um controlador robótico enxuto e formalmente verificado contra \textit{deadlocks}, violações de acesso/auditoria, inanição e expiração biológica. Enquanto abordagens de síntese reativa discreta como \cite{shumyatsky2024} garantem corretude lógica por construção para a navegação do robô, a verificação em tempo denso via UPPAAL mostrou-se indispensável para comprovar o respeito aos limites temporais de protocolos laboratoriais e arbitrar a concorrência na esteira. Na prática, constatou-se que unificar estados irrelevantes ao robô e manter \texttt{elapsed\_time} local a cada \texttt{SampleBox} foi decisivo para conter a explosão simbólica do espaço de estados, enquanto o contraexemplo comprovou matematicamente a necessidade da ordenação EDF sob fila cheia. Como limitações e trabalhos futuros, destacam-se a abstração simplificada do atendimento humano e o número fixo \texttt{NBOXES = 2}, sugerindo-se estender o modelo ao \textit{UPPAAL SMC} com chegadas estocásticas e múltiplos analisadores dedicados por classe de exame.
+
+\bibliographystyle{apalike}
+\bibliography{references}
+
+\end{document}

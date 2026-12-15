@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE nta PUBLIC '-//Uppaal Team//DTD Flat System 1.6//EN' 'http://www.it.uu.se/research/group/darts/uppaal/flat-1_6.dtd'>
+<nta>
+	<declaration>// Place global declarations here.
+const int NTRAINS := 3;
+
+typedef int[1,NTRAINS] train_id_t;
+typedef int[0,NTRAINS] id_t;
+
+chan appr[train_id_t];
+chan stop[train_id_t];
+chan leave[train_id_t];
+chan go[train_id_t];</declaration>
+	<template>
+		<name x="5" y="5">Train</name>
+		<parameter>train_id_t id</parameter>
+		<declaration>// Place local declarations here.
+clock x;</declaration>
+		<location id="id0" x="-255" y="-187">
+			<name x="-238" y="-204">Restarting</name>
+			<label kind="invariant" x="-238" y="-187">x&lt;=15</label>
+		</location>
+		<location id="id1" x="-357" y="-85">
+			<name x="-382" y="-68">Waiting</name>
+		</location>
+		<location id="id2" x="-255" y="-297">
+			<name x="-265" y="-331">Crossing</name>
+			<label kind="invariant" x="-238" y="-314">x&lt;=5</label>
+		</location>
+		<location id="id3" x="-450" y="-187">
+			<name x="-561" y="-212">Approaching</name>
+			<label kind="invariant" x="-518" y="-195">x&lt;=20</label>
+		</location>
+		<location id="id4" x="-450" y="-297">
+			<name x="-460" y="-331">Far</name>
+		</location>
+		<init ref="id4"/>
+		<transition id="id5">
+			<source ref="id2"/>
+			<target ref="id4"/>
+			<label kind="guard" x="-374" y="-340">x&gt;=3</label>
+			<label kind="synchronisation" x="-374" y="-323">leave[id]!</label>
+		</transition>
+		<transition id="id6">
+			<source ref="id0"/>
+			<target ref="id2"/>
+			<label kind="guard" x="-246" y="-255">x&gt;=7</label>
+			<label kind="assignment" x="-246" y="-238">x:=0</label>
+		</transition>
+		<transition id="id7">
+			<source ref="id1"/>
+			<target ref="id0"/>
+			<label kind="synchronisation" x="-297" y="-144">go[id]?</label>
+			<label kind="assignment" x="-297" y="-127">x:=0</label>
+		</transition>
+		<transition id="id8">
+			<source ref="id3"/>
+			<target ref="id2"/>
+			<label kind="guard" x="-374" y="-229">x&gt;=10</label>
+			<label kind="assignment" x="-374" y="-212">x:=0</label>
+		</transition>
+		<transition id="id9">
+			<source ref="id3"/>
+			<target ref="id1"/>
+			<label kind="guard" x="-450" y="-136">x&lt;=10</label>
+			<label kind="synchronisation" x="-450" y="-119">stop[id]?</label>
+		</transition>
+		<transition id="id10">
+			<source ref="id4"/>
+			<target ref="id3"/>
+			<label kind="synchronisation" x="-527" y="-263">appr[id]!</label>
+			<label kind="assignment" x="-493" y="-246">x:=0</label>
+		</transition>
+	</template>
+	<template>
+		<name>Semaphore</name>
+		<declaration>id_t fila[NTRAINS];
+int[0, NTRAINS] size := 0;
+
+void push(train_id_t id) {
+    fila[size] = id;
+    size++;
+}
+
+id_t pop() {
+    id_t prox = fila[0];
+    int i;
+    size--;
+    for (i = 0; i &lt; size; i++) {
+        fila[i] = fila[i + 1];
+    }
+    fila[size] = 0;
+    return prox;
+}
+
+
+id_t prox() {
+    return fila[0];
+}</declaration>
+		<location id="id11" x="-246" y="-102">
+			<name x="-340" y="-93">Stopping</name>
+			<committed/>
+		</location>
+		<location id="id12" x="-119" y="-195">
+			<name x="-127" y="-229">Busy</name>
+		</location>
+		<location id="id13" x="-119" y="-297">
+			<name x="-136" y="-331">Free</name>
+		</location>
+		<location id="id14" x="68" y="-102">
+			<name x="93" y="-110">Desenfileirando</name>
+			<committed/>
+		</location>
+		<init ref="id13"/>
+		<transition id="id15">
+			<source ref="id14"/>
+			<target ref="id12"/>
+			<label kind="synchronisation" x="76" y="-178">go[fila[0]]!</label>
+			<nail x="68" y="-161"/>
+		</transition>
+		<transition id="id16">
+			<source ref="id12"/>
+			<target ref="id14"/>
+			<label kind="guard" x="0" y="-76">size&gt;1</label>
+			<label kind="synchronisation" x="-34" y="-93">leave[fila[0]]?</label>
+			<label kind="assignment" x="0" y="-59">pop()</label>
+			<nail x="-42" y="-102"/>
+		</transition>
+		<transition id="id17">
+			<source ref="id11"/>
+			<target ref="id12"/>
+			<label kind="synchronisation" x="-229" y="-93">stop[fila[size-1]]!</label>
+			<nail x="-127" y="-102"/>
+		</transition>
+		<transition id="id18">
+			<source ref="id12"/>
+			<target ref="id11"/>
+			<label kind="select" x="-382" y="-170">i : train_id_t</label>
+			<label kind="synchronisation" x="-323" y="-153">appr[i]?</label>
+			<label kind="assignment" x="-323" y="-136">push(i)</label>
+			<nail x="-246" y="-170"/>
+		</transition>
+		<transition id="id19">
+			<source ref="id12"/>
+			<target ref="id13"/>
+			<label kind="guard" x="-34" y="-263">size == 1</label>
+			<label kind="synchronisation" x="-34" y="-280">leave[fila[0]]?</label>
+			<label kind="assignment" x="-34" y="-238">pop()</label>
+			<nail x="-42" y="-195"/>
+			<nail x="-42" y="-297"/>
+		</transition>
+		<transition id="id20">
+			<source ref="id13"/>
+			<target ref="id12"/>
+			<label kind="select" x="-323" y="-289">i : train_id_t</label>
+			<label kind="synchronisation" x="-280" y="-272">appr[i]?</label>
+			<label kind="assignment" x="-272" y="-246">push(i)</label>
+			<nail x="-195" y="-297"/>
+			<nail x="-195" y="-195"/>
+		</transition>
+	</template>
+	<system>// Place template instantiations here.
+// List one or more processes to be composed into a system.
+system Train, Semaphore;
+    </system>
+	<queries>
+		<query>
+			<formula>Train(1).Approaching --&gt; Train(1).Crossing
+			</formula>
+			<comment/>
+		</query>
+		<query>
+			<formula>A[] forall (i : train_id_t) forall (j : train_id_t) (Train(i).Crossing and Train(j).Crossing imply i == j)
+			</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2026-10-05 23:46:06 -0300">
+			</result>
+		</query>
+		<query>
+			<formula>A[] not deadlock
+			</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2026-10-05 23:46:07 -0300">
+			</result>
+		</query>
+	</queries>
+</nta>

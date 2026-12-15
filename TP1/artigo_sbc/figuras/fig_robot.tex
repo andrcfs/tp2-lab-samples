@@ -1,0 +1,69 @@
+\begin{figure}[htbp]
+\centering
+\resizebox{0.94\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    loc/.style={circle, draw=black!80, thick, minimum size=0.9cm, fill=gray!6, font=\small\bfseries},
+    initloc/.style={loc, double, double distance=1.6pt, fill=blue!8},
+    urgloc/.style={loc, fill=orange!12},
+    comloc/.style={loc, fill=yellow!18},
+    edg/.style={->, thick, draw=black!75},
+    inv/.style={font=\scriptsize\ttfamily, text=magenta!75!black}
+]
+    \node[initloc, label={[font=\small\bfseries]above:Idle}] (idle) at (0, 1.8) {};
+    \node[urgloc, label={[font=\small\bfseries]above:Requested}] (req) at (3.8, 1.8) {U};
+    \node[loc, label={[font=\small\bfseries]above:UnlockingAndLogging},
+          label={[inv]below:op\_clk <= 1}] (unl) at (9.0, 1.8) {};
+    \node[loc, label={[font=\small\bfseries]above:ScanningBarcodes},
+          label={[inv]below:op\_clk <= 1}] (scan) at (14.0, 1.8) {};
+
+    \node[loc, label={[font=\small\bfseries]below:SortingByLifetime},
+          label={[inv]above:op\_clk <= 1}] (sort) at (14.0, -1.3) {};
+    \node[loc, label={[font=\small\bfseries]above:LoadingAnalyzer},
+          label={[inv]below left:op\_clk <= 2}] (load) at (7.5, -1.3) {};
+    \node[comloc, label={[font=\small\bfseries]below:MissionComplete}] (comp) at (0, -1.3) {C};
+
+    \draw[edg] (idle) -- (req)
+        node[midway, above=1pt] {{\color{cyan!60!blue}\scriptsize\texttt{req\_robot?}}}
+        node[midway, below=1pt] {{\color{blue!65!black}\scriptsize\texttt{robot\_requested:=true}}};
+
+    \draw[edg] (req) -- (unl)
+        node[midway, above=1pt, align=center] {
+            {\color{green!45!black}\scriptsize\texttt{robot\_authorized \&\& robot\_requested}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{open\_box[active\_box]!}}
+        }
+        node[midway, below=1pt] {{\color{blue!65!black}\scriptsize\texttt{log\_reception(), op\_clk:=0}}};
+
+    \draw[edg] (unl) -- (scan)
+        node[midway, above=1pt] {{\color{green!45!black}\scriptsize\texttt{op\_clk>=1 \&\& reception\_logged}}}
+        node[midway, below=1pt] {{\color{blue!65!black}\scriptsize\texttt{scan\_barcodes(), op\_clk:=0}}};
+
+    \draw[edg] (scan) -- (sort)
+        node[midway, right=2pt, align=left] {
+            {\color{green!45!black}\scriptsize\texttt{op\_clk>=1 \&\& scanned}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{sort\_active\_box(), op\_clk:=0}}
+        };
+
+    \draw[edg] (sort) -- (load)
+        node[midway, above=1pt] {{\color{green!45!black}\scriptsize\texttt{op\_clk >= 1 \&\& sorted}}}
+        node[midway, below=1pt] {{\color{blue!65!black}\scriptsize\texttt{op\_clk := 0}}};
+
+    \draw[edg] (load) .. controls (6.8, -2.6) and (8.2, -2.6) .. (load)
+        node[midway, below=1pt, align=center] {
+            {\color{green!45!black}\scriptsize\texttt{box\_rem\_qty[active\_box] > 0 \&\& op\_clk >= 1}} / {\color{cyan!60!blue}\scriptsize\texttt{load\_sample[active\_box]!}} / {\color{blue!65!black}\scriptsize\texttt{op\_clk:=0}}
+        };
+
+    \draw[edg] (load) -- (comp)
+        node[midway, above=1pt] {{\color{green!45!black}\scriptsize\texttt{box\_rem\_qty[active\_box] == 0}}}
+        node[midway, below=1pt] {{\color{cyan!60!blue}\scriptsize\texttt{finish\_box[active\_box]!}}};
+
+    \draw[edg] (comp) -- (idle)
+        node[midway, left=2pt, align=right] {
+            {\color{cyan!60!blue}\scriptsize\texttt{release\_station!}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{reset\_robot\_flags()}}
+        };
+\end{tikzpicture}%
+}
+\caption{Autômato \texttt{RobotController}: sequência de acesso, log, leitura, ordenação EDF e carga.}
+\label{fig:robot}
+\end{figure}

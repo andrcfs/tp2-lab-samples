@@ -1,0 +1,58 @@
+\begin{figure}[htbp]
+\centering
+\resizebox{0.82\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    loc/.style={circle, draw=black!80, thick, minimum size=0.9cm, fill=gray!6, font=\small\bfseries},
+    initloc/.style={loc, double, double distance=1.6pt, fill=blue!8},
+    urgloc/.style={loc, fill=orange!12},
+    edg/.style={->, thick, draw=black!75}
+]
+    \node[initloc, label={[font=\small\bfseries]above:idle}] (emp) at (0, 1.7) {};
+    \node[urgloc, label={[font=\small\bfseries]above:box\_at\_station}] (atst) at (8.4, 1.7) {U};
+    \node[loc, label={[font=\small\bfseries]below:station\_busy}] (busy) at (8.4, -1.7) {};
+
+    \draw[edg] (emp) -- (atst)
+        node[midway, above=2pt, align=center] {
+            {\color{olive!75!black}\scriptsize\texttt{i:box\_id\_t}} / {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[i]?}} / {\color{blue!65!black}\scriptsize\texttt{enqueue(i)}}
+        };
+
+    \draw[edg] (atst) .. controls (9.7, 2.6) and (10.6, 1.7) .. (atst)
+        node[midway, right=2pt, align=left] {
+            {\color{olive!75!black}\scriptsize\texttt{i:box\_id\_t}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[i]?}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{enqueue(i)}}
+        };
+
+    \draw[edg] (atst) .. controls (7.8, 0.3) and (7.8, -0.3) .. (busy)
+        node[midway, left=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{pick\_up\_box!}}};
+
+    \draw[edg] (atst) .. controls (9.0, 0.3) and (9.0, -0.3) .. (busy)
+        node[midway, right=2pt, align=left] {
+            {\color{green!45!black}\scriptsize\texttt{human\_present}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{human\_take!}}
+        };
+
+    \draw[edg] (busy) .. controls (10.6, -1.7) and (9.7, -2.6) .. (busy)
+        node[midway, right=2pt, align=left] {
+            {\color{olive!75!black}\scriptsize\texttt{i:box\_id\_t}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[i]?}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{enqueue(i)}}
+        };
+
+    \draw[edg] (busy) .. controls (5.0, -0.7) and (5.0, 0.8) .. (atst)
+        node[midway, left=3pt, align=right] {
+            {\color{green!45!black}\scriptsize\texttt{q\_size > 1}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{release\_station? / human\_done?}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{dequeue()}}
+        };
+
+    \draw[edg] (busy) -- (0, -1.7) -- (emp);
+    \node[below=3pt, align=center] at (4.2, -1.7) {
+        {\color{green!45!black}\scriptsize\texttt{q\_size == 1}} / {\color{cyan!60!blue}\scriptsize\texttt{release\_station? / human\_done?}} / {\color{blue!65!black}\scriptsize\texttt{dequeue()}}
+    };
+\end{tikzpicture}%
+}
+\caption{Autômato \texttt{TrackSystem} (\texttt{idle} $\to$ \texttt{box\_at\_station} $\to$ \texttt{station\_busy}): estação de recepção e rastreamento com fila FIFO justa.}
+\label{fig:tracksystem}
+\end{figure}

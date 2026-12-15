@@ -1,0 +1,66 @@
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    panel/.style={rectangle, rounded corners=5pt, draw=#1!70!black, thick, fill=#1!6, inner sep=7pt, align=left, font=\scriptsize},
+    midbox/.style={rectangle, rounded corners=5pt, draw=teal!70!black, very thick, fill=teal!10, inner sep=6pt, align=center, font=\scriptsize},
+    arr/.style={->, very thick, draw=teal!70!black}
+]
+    % Left: ANTES (TP1)
+    \node[panel=red, text width=6.1cm] (before) at (0, 0) {
+        \centering\textbf{\footnotesize ANTES -- Projeto Inicial (TP1, Ad-Hoc)}\\[4pt]
+        \raggedright
+        \textbf{1. Requisitos e Verificação:}\\
+        $\bullet$ Prosa informal (\texttt{PA1--2}, \texttt{RF1--4}, \texttt{RNF1--5})\\
+        $\bullet$ 14 consultas CTL diretas (\texttt{Q1--Q14})\\
+        $\bullet$ Predicados em variáveis (\texttt{robot\_authorized}, \texttt{reception\_logged}, \texttt{is\_active\_box\_sorted()})\\
+        $\bullet$ Sem \textit{Between}, \textit{Response Chain} ou prazo TCTL\\[4pt]
+        \textbf{2. Arquitetura (4 Autômatos Acoplados):}\\
+        $\bullet$ \texttt{SampleBox}: \texttt{Idle}$\to$\texttt{InTransit}$\to$\texttt{WaitingInLab}$\to$\texttt{Open}\\
+        \hspace{4pt}\textit{(mistura deslocamento físico e estado da gaveta)}\\
+        $\bullet$ \texttt{TrackQueue}: \texttt{Empty}$\to$\texttt{BoxAtStation}$\to$\texttt{StationBusy}\\
+        $\bullet$ \texttt{RobotController}: \texttt{Idle}$\to$\texttt{Requested} (\textit{auth})$\to\dots$\\
+        $\bullet$ \texttt{HumanOperator}: \texttt{Away}$\leftrightarrow$\texttt{Present}$\to$\texttt{Working}
+    };
+
+    % Center: FRAMEWORK PSP-UPPAAL
+    \node[midbox, text width=3.6cm] (fw) at (6.05, 0) {
+        \textbf{\footnotesize Aplicação do}\\[-1pt]
+        \textbf{\footnotesize Framework}\\[-1pt]
+        \textbf{\footnotesize PSP-UPPAAL}\\[3pt]
+        \scriptsize \cite{vogel2023} (Tab.~3, p.~15)\\[4pt]
+        \raggedright
+        \textbf{1.} Reescrita em \textit{Structured English} (\cite{autili2015})\\
+        \textbf{2.} Desacoplamento em estados monitoráveis\\
+        \textbf{3.} Remoção de \textit{auth} e variáveis auxiliares\\
+        \textbf{4.} Instrumentação $M \to M'$ (\texttt{C} + \texttt{broadcast})\\
+        \textbf{5.} Composição $M' \parallel O$ em 2 XMLs
+    };
+
+    % Right: DEPOIS (TP2)
+    \node[panel=green!60!black, text width=6.4cm] (after) at (12.35, 0) {
+        \centering\textbf{\footnotesize DEPOIS -- Modelo Refatorado (TP2, PSP-UPPAAL)}\\[4pt]
+        \raggedright
+        \textbf{1. Requisitos Padronizados (\texttt{REQ-01..REQ-06}):}\\
+        $\bullet$ \textit{Time-constrained Response} (\texttt{REQ-01}, Observer+Form.)\\
+        $\bullet$ \textit{Response Globally} (\texttt{REQ-02}, Formula Only)\\
+        $\bullet$ \textit{Universality Between} (\texttt{REQ-03}, Observer)\\
+        $\bullet$ \textit{Response Chain $1\text{--}N$} (\texttt{REQ-04}, \texttt{REQ-05}, Observer)\\
+        $\bullet$ \textit{Deadlock} nativo (\texttt{REQ-06}, cf.\ \texttt{BSN-P01})\\[4pt]
+        \textbf{2. Arquitetura (5 Autômatos + 4 Observadores):}\\
+        $\bullet$ \texttt{SampleBox}: \texttt{empty}$\to$\texttt{locked}$\to$\texttt{open}$\to$\texttt{empty}\\
+        $\bullet$ \textbf{\texttt{Transport} (novo)}: \texttt{idle}$\to$\texttt{in\_transit}$\to$\texttt{at\_lab}\\
+        $\bullet$ \texttt{TrackSystem}: \texttt{idle}$\to$\texttt{box\_at\_station}$\to$\texttt{station\_busy}\\
+        $\bullet$ \texttt{RobotController}: \texttt{idle}$\to$\texttt{pick\_up}$\to\dots\to$\texttt{mission\_complete}\\
+        $\bullet$ \texttt{HumanOperator}: \texttt{away}$\leftrightarrow$\texttt{present}$\to$\texttt{working}$\to$\texttt{present}\\
+        $\bullet$ \textbf{Observadores:} \texttt{Obs\_REQ01}, \texttt{03}, \texttt{04}, \texttt{05}
+    };
+
+    \draw[arr] (before.east) -- (fw.west);
+    \draw[arr] (fw.east) -- (after.west);
+\end{tikzpicture}%
+}
+\caption{Visão comparativa da evolução do projeto \textbf{antes} (TP1, modelagem e consultas CTL \textit{ad-hoc}) e \textbf{depois} (TP2, refatoração arquitetural e instrumentação pelo framework PSP-UPPAAL \cite{vogel2023}).}
+\label{fig:before_after}
+\end{figure}
