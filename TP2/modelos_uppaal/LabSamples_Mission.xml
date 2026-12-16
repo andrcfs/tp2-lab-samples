@@ -119,22 +119,22 @@ void pop_sample(box_id_t id) {
 		<declaration></declaration>
 		<location id="SampleBox_empty" x="0" y="0"><name x="-24" y="-34">empty</name>
 		</location>
-		<location id="SampleBox_LOCKED_ENTER" x="420" y="0"><name x="-48" y="-34">LOCKED_ENTER</name>
+		<location id="SampleBox_LOCKED_ENTER" x="420" y="0"><name x="372" y="-34">LOCKED_ENTER</name>
 			<committed/>
 		</location>
-		<location id="SampleBox_DISPATCH" x="700" y="0"><name x="-34" y="-34">DISPATCH</name>
+		<location id="SampleBox_DISPATCH" x="700" y="0"><name x="666" y="-34">DISPATCH</name>
 			<committed/>
 		</location>
-		<location id="SampleBox_locked" x="980" y="0"><name x="-24" y="-34">locked</name>
+		<location id="SampleBox_locked" x="980" y="0"><name x="956" y="-34">locked</name>
 		</location>
-		<location id="SampleBox_OPEN_ENTER" x="980" y="240"><name x="18" y="-8">OPEN_ENTER</name>
+		<location id="SampleBox_OPEN_ENTER" x="980" y="240"><name x="998" y="232">OPEN_ENTER</name>
 			<committed/>
 		</location>
-		<location id="SampleBox_open" x="460" y="480"><name x="-18" y="-34">open</name>
+		<location id="SampleBox_open" x="460" y="480"><name x="442" y="446">open</name>
 		</location>
-		<location id="SampleBox_expired" x="980" y="480"><name x="-26" y="-34">expired</name>
+		<location id="SampleBox_expired" x="980" y="480"><name x="954" y="446">expired</name>
 		</location>
-		<location id="SampleBox_EMPTY_ENTER" x="0" y="240"><name x="-115" y="-8">EMPTY_ENTER</name>
+		<location id="SampleBox_EMPTY_ENTER" x="0" y="240"><name x="-115" y="232">EMPTY_ENTER</name>
 			<committed/>
 		</location>
 		<init ref="SampleBox_empty"/>
@@ -205,19 +205,19 @@ void pop_sample(box_id_t id) {
 		<declaration></declaration>
 		<location id="Transport_idle" x="0" y="0"><name x="-18" y="-34">idle</name>
 		</location>
-		<location id="Transport_fetching_samples" x="280" y="0"><name x="-58" y="-34">fetching_samples</name>
+		<location id="Transport_fetching_samples" x="280" y="0"><name x="222" y="-34">fetching_samples</name>
 			<urgent/>
 		</location>
-		<location id="Transport_TRANSIT_ENTER" x="540" y="0"><name x="-52" y="-34">TRANSIT_ENTER</name>
+		<location id="Transport_TRANSIT_ENTER" x="540" y="0"><name x="488" y="-34">TRANSIT_ENTER</name>
 			<committed/>
 		</location>
-		<location id="Transport_in_transit" x="800" y="0"><name x="-36" y="-34">in_transit</name>
-			<label kind="invariant" x="-68" y="18">elapsed_time[id] &lt;= 5</label>
+		<location id="Transport_in_transit" x="800" y="0"><name x="764" y="-34">in_transit</name>
+			<label kind="invariant" x="732" y="18">elapsed_time[id] &lt;= 5</label>
 		</location>
-		<location id="Transport_ATLAB_ENTER" x="1080" y="0"><name x="-44" y="-34">ATLAB_ENTER</name>
+		<location id="Transport_ATLAB_ENTER" x="1080" y="0"><name x="1036" y="-34">ATLAB_ENTER</name>
 			<committed/>
 		</location>
-		<location id="Transport_at_lab" x="1080" y="220"><name x="18" y="-8">at_lab</name>
+		<location id="Transport_at_lab" x="1080" y="220"><name x="1098" y="212">at_lab</name>
 		</location>
 		<init ref="Transport_idle"/>
 		<transition><source ref="Transport_idle"/><target ref="Transport_fetching_samples"/>
@@ -284,24 +284,24 @@ void dequeue() {
 }</declaration>
 		<location id="TrackSystem_idle" x="0" y="0"><name x="-38" y="-10">idle</name>
 		</location>
-		<location id="TrackSystem_collecting_samples" x="260" y="-240"><name x="-68" y="-34">collecting_samples</name>
+		<location id="TrackSystem_collecting_samples" x="260" y="-240"><name x="192" y="-274">collecting_samples</name>
 			<urgent/>
 		</location>
-		<location id="TrackSystem_requesting_delivery" x="760" y="-240"><name x="-68" y="-34">requesting_delivery</name>
+		<location id="TrackSystem_requesting_delivery" x="760" y="-240"><name x="692" y="-274">requesting_delivery</name>
 		</location>
-		<location id="TrackSystem_BAS_ENTER" x="360" y="0"><name x="-36" y="-34">BAS_ENTER</name>
+		<location id="TrackSystem_BAS_ENTER" x="360" y="0"><name x="324" y="-34">BAS_ENTER</name>
 			<committed/>
 		</location>
-		<location id="TrackSystem_box_at_station" x="760" y="0"><name x="-52" y="-34">box_at_station</name>
+		<location id="TrackSystem_box_at_station" x="760" y="0"><name x="708" y="-34">box_at_station</name>
 			<urgent/>
 		</location>
-		<location id="TrackSystem_BUSY_ROBOT" x="560" y="210"><name x="-105" y="-8">BUSY_ROBOT</name>
+		<location id="TrackSystem_BUSY_ROBOT" x="560" y="210"><name x="455" y="202">BUSY_ROBOT</name>
 			<committed/>
 		</location>
-		<location id="TrackSystem_BUSY_HUMAN" x="960" y="210"><name x="18" y="-8">BUSY_HUMAN</name>
+		<location id="TrackSystem_BUSY_HUMAN" x="960" y="210"><name x="978" y="202">BUSY_HUMAN</name>
 			<committed/>
 		</location>
-		<location id="TrackSystem_station_busy" x="760" y="420"><name x="-46" y="-34">station_busy</name>
+		<location id="TrackSystem_station_busy" x="760" y="420"><name x="714" y="386">station_busy</name>
 		</location>
 		<init ref="TrackSystem_idle"/>
 		<transition><source ref="TrackSystem_idle"/><target ref="TrackSystem_collecting_samples"/>
@@ -402,31 +402,31 @@ void dequeue() {
 		<declaration></declaration>
 		<location id="RobotController_idle" x="0" y="0"><name x="-18" y="-34">idle</name>
 		</location>
-		<location id="RobotController_PICKUP_ENTER" x="240" y="0"><name x="-48" y="-34">PICKUP_ENTER</name>
+		<location id="RobotController_PICKUP_ENTER" x="240" y="0"><name x="192" y="-34">PICKUP_ENTER</name>
 			<committed/>
 		</location>
-		<location id="RobotController_pick_up" x="480" y="0"><name x="-28" y="-34">pick_up</name>
+		<location id="RobotController_pick_up" x="480" y="0"><name x="452" y="-34">pick_up</name>
 			<urgent/>
 		</location>
-		<location id="RobotController_UNLOCK_ENTER" x="740" y="0"><name x="-48" y="-34">UNLOCK_ENTER</name>
+		<location id="RobotController_UNLOCK_ENTER" x="740" y="0"><name x="692" y="-34">UNLOCK_ENTER</name>
 			<committed/>
 		</location>
-		<location id="RobotController_unlockingAndLogging" x="1040" y="0"><name x="-70" y="-34">unlockingAndLogging</name>
-			<label kind="invariant" x="-40" y="18">op_clk &lt;= 1</label>
+		<location id="RobotController_unlockingAndLogging" x="1040" y="0"><name x="970" y="-34">unlockingAndLogging</name>
+			<label kind="invariant" x="1000" y="18">op_clk &lt;= 1</label>
 		</location>
-		<location id="RobotController_scanning_barcodes" x="1040" y="220"><name x="18" y="-18">scanning_barcodes</name>
-			<label kind="invariant" x="18" y="8">op_clk &lt;= 1</label>
+		<location id="RobotController_scanning_barcodes" x="1040" y="220"><name x="1058" y="202">scanning_barcodes</name>
+			<label kind="invariant" x="1058" y="228">op_clk &lt;= 1</label>
 		</location>
-		<location id="RobotController_sorting_by_lifetime" x="1040" y="440"><name x="-68" y="18">sorting_by_lifetime</name>
-			<label kind="invariant" x="-40" y="38">op_clk &lt;= 1</label>
+		<location id="RobotController_sorting_by_lifetime" x="1040" y="440"><name x="972" y="458">sorting_by_lifetime</name>
+			<label kind="invariant" x="1000" y="478">op_clk &lt;= 1</label>
 		</location>
-		<location id="RobotController_loading_into_analyzer" x="560" y="440"><name x="-74" y="-34">loading_into_analyzer</name>
-			<label kind="invariant" x="-40" y="18">op_clk &lt;= 2</label>
+		<location id="RobotController_loading_into_analyzer" x="560" y="440"><name x="486" y="406">loading_into_analyzer</name>
+			<label kind="invariant" x="520" y="458">op_clk &lt;= 2</label>
 		</location>
-		<location id="RobotController_COMPLETE_ENTER" x="240" y="440"><name x="-56" y="-34">COMPLETE_ENTER</name>
+		<location id="RobotController_COMPLETE_ENTER" x="240" y="440"><name x="184" y="406">COMPLETE_ENTER</name>
 			<committed/>
 		</location>
-		<location id="RobotController_mission_complete" x="0" y="220"><name x="-130" y="-8">mission_complete</name>
+		<location id="RobotController_mission_complete" x="0" y="220"><name x="-130" y="212">mission_complete</name>
 			<committed/>
 		</location>
 		<init ref="RobotController_idle"/>
@@ -481,10 +481,10 @@ void dequeue() {
 		<declaration></declaration>
 		<location id="HumanOperator_away" x="0" y="0"><name x="-18" y="-34">away</name>
 		</location>
-		<location id="HumanOperator_present" x="520" y="0"><name x="-26" y="-34">present</name>
+		<location id="HumanOperator_present" x="520" y="0"><name x="494" y="-34">present</name>
 		</location>
-		<location id="HumanOperator_working" x="520" y="280"><name x="-28" y="18">working</name>
-			<label kind="invariant" x="-40" y="38">op_clk &lt;= 4</label>
+		<location id="HumanOperator_working" x="520" y="280"><name x="492" y="298">working</name>
+			<label kind="invariant" x="480" y="318">op_clk &lt;= 4</label>
 		</location>
 		<init ref="HumanOperator_away"/>
 		<transition><source ref="HumanOperator_away"/><target ref="HumanOperator_present"/>
@@ -515,13 +515,13 @@ void dequeue() {
 		<declaration>clock c;</declaration>
 		<location id="Obs_REQ01_INIT" x="0" y="0"><name x="-18" y="-34">INIT</name>
 		</location>
-		<location id="Obs_REQ01_WAITING" x="340" y="0"><name x="-28" y="-34">WAITING</name>
-			<label kind="invariant" x="-68" y="18">c &lt;= T_LIFESPAN + 1</label>
+		<location id="Obs_REQ01_WAITING" x="340" y="0"><name x="312" y="-34">WAITING</name>
+			<label kind="invariant" x="272" y="18">c &lt;= T_LIFESPAN + 1</label>
 		</location>
-		<location id="Obs_REQ01_CHECK" x="340" y="220"><name x="18" y="-8">CHECK</name>
+		<location id="Obs_REQ01_CHECK" x="340" y="220"><name x="358" y="212">CHECK</name>
 			<committed/>
 		</location>
-		<location id="Obs_REQ01_ERROR" x="700" y="0"><name x="-22" y="-34">ERROR</name>
+		<location id="Obs_REQ01_ERROR" x="700" y="0"><name x="678" y="-34">ERROR</name>
 		</location>
 		<init ref="Obs_REQ01_INIT"/>
 		<transition><source ref="Obs_REQ01_INIT"/><target ref="Obs_REQ01_WAITING"/>
@@ -550,9 +550,9 @@ void dequeue() {
 		<declaration>bool p = false; // SampleBox(id).locked vale</declaration>
 		<location id="Obs_REQ03_OUT_SCOPE" x="0" y="0"><name x="-38" y="-34">OUT_SCOPE</name>
 		</location>
-		<location id="Obs_REQ03_IN_SCOPE" x="420" y="0"><name x="-34" y="-34">IN_SCOPE</name>
+		<location id="Obs_REQ03_IN_SCOPE" x="420" y="0"><name x="386" y="-34">IN_SCOPE</name>
 		</location>
-		<location id="Obs_REQ03_ERROR" x="820" y="0"><name x="-22" y="-34">ERROR</name>
+		<location id="Obs_REQ03_ERROR" x="820" y="0"><name x="798" y="-34">ERROR</name>
 		</location>
 		<init ref="Obs_REQ03_OUT_SCOPE"/>
 		<transition><source ref="Obs_REQ03_OUT_SCOPE"/><target ref="Obs_REQ03_OUT_SCOPE"/>
@@ -597,11 +597,11 @@ void dequeue() {
 		<declaration></declaration>
 		<location id="Obs_REQ04_INIT" x="0" y="0"><name x="-18" y="-34">INIT</name>
 		</location>
-		<location id="Obs_REQ04_WAIT_BUSY" x="320" y="0"><name x="-38" y="-34">WAIT_BUSY</name>
+		<location id="Obs_REQ04_WAIT_BUSY" x="320" y="0"><name x="282" y="-34">WAIT_BUSY</name>
 		</location>
-		<location id="Obs_REQ04_WAIT_OPEN" x="640" y="0"><name x="-38" y="-34">WAIT_OPEN</name>
+		<location id="Obs_REQ04_WAIT_OPEN" x="640" y="0"><name x="602" y="-34">WAIT_OPEN</name>
 		</location>
-		<location id="Obs_REQ04_ERROR" x="320" y="240"><name x="-22" y="18">ERROR</name>
+		<location id="Obs_REQ04_ERROR" x="320" y="240"><name x="298" y="258">ERROR</name>
 		</location>
 		<init ref="Obs_REQ04_INIT"/>
 		<transition><source ref="Obs_REQ04_INIT"/><target ref="Obs_REQ04_WAIT_BUSY"/>
@@ -626,9 +626,9 @@ void dequeue() {
 		<declaration>int[0, 6] k = 0; // proximo elo esperado da cadeia</declaration>
 		<location id="Obs_REQ05_INIT" x="0" y="0"><name x="-18" y="-34">INIT</name>
 		</location>
-		<location id="Obs_REQ05_ACTIVE" x="460" y="0"><name x="-24" y="-34">ACTIVE</name>
+		<location id="Obs_REQ05_ACTIVE" x="460" y="0"><name x="436" y="-34">ACTIVE</name>
 		</location>
-		<location id="Obs_REQ05_ERROR" x="920" y="0"><name x="-22" y="-34">ERROR</name>
+		<location id="Obs_REQ05_ERROR" x="920" y="0"><name x="898" y="-34">ERROR</name>
 		</location>
 		<init ref="Obs_REQ05_INIT"/>
 		<transition><source ref="Obs_REQ05_INIT"/><target ref="Obs_REQ05_ACTIVE"/>

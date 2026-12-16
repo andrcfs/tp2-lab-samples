@@ -16,10 +16,10 @@ class T:
     def loc(self, name, x, y, inv=None, kind=None, nx=None, ny=None, ix=None, iy=None):
         lid = f"{self.name}_{name}"
         self.locs.append((lid, name, x, y, inv, kind,
-                          x - 24 if nx is None else nx,
-                          y - 34 if ny is None else ny,
-                          x - 24 if ix is None else ix,
-                          y + 18 if iy is None else iy))
+                          x + (-24 if nx is None else nx),
+                          y + (-34 if ny is None else ny),
+                          x + (-24 if ix is None else ix),
+                          y + (18 if iy is None else iy)))
         if self.init is None:
             self.init = lid
         return lid
