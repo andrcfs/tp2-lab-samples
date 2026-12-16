@@ -3,78 +3,81 @@
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
     >=Stealth,
-    blk/.style={rectangle, rounded corners=4pt, draw=black!80, thick, align=center, font=\footnotesize, inner sep=5pt},
-    inblk/.style={blk, fill=blue!7, minimum width=3.4cm, minimum height=1.25cm},
-    procblk/.style={blk, fill=gray!10, minimum width=8.6cm, minimum height=0.85cm, inner xsep=7pt, font=\scriptsize},
-    upblk/.style={blk, fill=purple!9, minimum width=3.2cm, minimum height=2.3cm},
-    okblk/.style={blk, fill=green!12, draw=green!50!black, minimum width=4.4cm, minimum height=1.2cm},
-    errblk/.style={blk, fill=red!10, draw=red!60!black, minimum width=4.4cm, minimum height=1.2cm},
+    box/.style={rectangle, rounded corners=4pt, draw=black!75, thick, fill=gray!8, align=center, font=\scriptsize, inner sep=5pt},
+    pbox/.style={rectangle, rounded corners=4pt, draw=purple!65!black, thick, fill=purple!7, align=center, font=\scriptsize, inner sep=5pt},
+    rbox/.style={rectangle, rounded corners=4pt, draw=blue!65!black, thick, fill=blue!6, align=left, font=\scriptsize, inner sep=4.5pt},
+    okbox/.style={rectangle, rounded corners=4pt, draw=green!55!black, very thick, fill=green!9, align=center, font=\scriptsize, inner sep=5pt},
+    cebox/.style={rectangle, rounded corners=4pt, draw=red!70!black, very thick, fill=red!9, align=center, font=\scriptsize, inner sep=5pt},
     arr/.style={->, thick, draw=black!75}
 ]
-    \node[inblk] (reqs) at (0, 1.35) {
-        \textbf{Requisitos \texttt{REQ-01..06}}\\[2pt]
-        \scriptsize \textit{Structured English}\\
-        \scriptsize \cite{autili2015}
-    };
-    \node[inblk] (mod) at (0, -1.35) {
-        \textbf{Modelo Formal ($M$)}\\[2pt]
-        \scriptsize 5 Autômatos da Fase 1\\
-        \scriptsize (\texttt{ENABLE\_SORTING})
+    \node[box, text width=2.7cm] (reqs) at (0, 0.95) {
+        \textbf{Requisitos \texttt{REQ-01..06}}\\
+        \textit{Structured English}\\
+        \cite{autili2015}
     };
 
-    \node[blk, fill=teal!9, minimum width=3.0cm, minimum height=2.3cm] (cat) at (4.4, 0) {
+    \node[box, text width=2.7cm] (mod) at (0, -0.95) {
+        \textbf{Modelo Formal ($M$)}\\
+        5 Autômatos da Fase 1\\
+        (\texttt{ENABLE\_SORTING})
+    };
+
+    \node[pbox, text width=2.8cm] (psp) at (3.70, 0) {
         \textbf{Catálogo}\\
-        \textbf{PSP-UPPAAL}\\[3pt]
-        \scriptsize Rota de Verificação\\
-        \scriptsize Padrão $\times$ Escopo\\
-        \scriptsize (Tab.~3, p.~15 de\\
-        \scriptsize \cite{vogel2023})
+        \textbf{PSP-UPPAAL}\\
+        Rota Padrão $\times$ Escopo\\
+        (Tabela~3 de \cite{vogel2023})
     };
 
-    \node[procblk, fill=cyan!8] (p1) at (11.4, 1.35) {
-        \textbf{1. Formula Only}: \texttt{REQ-02} (\texttt{-{}-{}>}) e \texttt{REQ-01b} (\texttt{A[] not ...})
+    \node[rbox, text width=5.3cm] (r1) at (8.75, 1.05) {
+        \textbf{1. Formula Only:} \texttt{REQ-01b} (\texttt{not expired}) e \texttt{REQ-02} (\texttt{-{}-{}>})
     };
-    \node[procblk, fill=orange!12] (p2) at (11.4, 0) {
-        \textbf{2. Observer} ($M' \parallel O$): \texttt{REQ-01a}, \texttt{REQ-03}, \texttt{REQ-04} e \texttt{REQ-05}
+    \node[rbox, text width=5.3cm] (r2) at (8.75, 0.00) {
+        \textbf{2. Observer ($M' \parallel O$):} \texttt{REQ-01a}, \texttt{REQ-03}, \texttt{REQ-04(id)} e \texttt{REQ-05}
     };
-    \node[procblk, fill=yellow!14] (p3) at (11.4, -1.35) {
-        \textbf{3. Nativa UPPAAL}: \texttt{REQ-06} (\texttt{A[] not deadlock}, cf.\ \texttt{BSN-P01})
-    };
-
-    \node[upblk] (chk) at (18.4, 0) {
-        \textbf{\textit{Model Checking}}\\[3pt]
-        \scriptsize UPPAAL 5.0\\
-        \scriptsize (\texttt{verifyta})\\[2pt]
-        \scriptsize 2 Modelos Unificados\\
-        \scriptsize (Nominal vs.\ Contraex.)
+    \node[rbox, text width=5.3cm] (r3) at (8.75, -1.05) {
+        \textbf{3. Nativa UPPAAL:} \texttt{REQ-06} (\texttt{deadlock}), \texttt{FIFO-01} e \texttt{WCET}
     };
 
-    \node[okblk] (ok) at (23.4, 1.1) {
-        \textbf{\texttt{LabSamples\_Mission.xml}}\\[2pt]
-        \scriptsize \texttt{REQ-01..06} Satisfeitos\\
-        \scriptsize (\textit{Safety, Liveness, Fairness})
-    };
-    \node[errblk] (ce) at (23.4, -1.1) {
-        \textbf{\texttt{LabSamples\_Counterexample}}\\[2pt]
-        \scriptsize Violação sem Ordenação EDF\\
-        \scriptsize (\texttt{elapsed\_time > lifespan})
+    \node[pbox, text width=2.5cm] (mc) at (13.65, 0) {
+        \textbf{\textit{Model Checking}}\\
+        UPPAAL 5.0\\
+        (\texttt{verifyta -T -u})\\
+        Execuções isoladas
     };
 
-    \draw[arr] (reqs.east) -- ++(0.45,0) |- ([yshift=0.55cm]cat.west);
-    \draw[arr] (mod.east) -- ++(0.45,0) |- ([yshift=-0.55cm]cat.west);
+    \node[okbox, text width=3.5cm] (ok) at (17.75, 0.95) {
+        \textbf{\texttt{LabSamples\_Mission.xml}}\\
+        16 Consultas Satisfeitas\\
+        ($c \le 27 < 30\,$min, FIFO)
+    };
 
-    \draw[arr] ([yshift=0.65cm]cat.east) -- ++(0.45,0) |- (p1.west);
-    \draw[arr] (cat.east) -- (p2.west);
-    \draw[arr] ([yshift=-0.65cm]cat.east) -- ++(0.45,0) |- (p3.west);
+    \node[cebox, text width=3.5cm] (ce) at (17.75, -0.95) {
+        \textbf{\texttt{LabSamples\_Counterexample}}\\
+        Refutação de \texttt{REQ-01b}\\
+        (\texttt{SampleBox(2).expired} em $23\,$min)
+    };
 
-    \draw[arr] (p1.east) -- ++(0.45,0) |- ([yshift=0.65cm]chk.west);
-    \draw[arr] (p2.east) -- (chk.west);
-    \draw[arr] (p3.east) -- ++(0.45,0) |- ([yshift=-0.65cm]chk.west);
+    % Clean non-overlapping orthogonal routing with exact midpoints
+    \coordinate (b1) at ($(reqs.east)!0.5!(psp.west)$);
+    \draw[arr] (reqs.east) -| (b1) |- ([yshift=7pt]psp.west);
+    \draw[arr] (mod.east)  -| (b1) |- ([yshift=-7pt]psp.west);
 
-    \draw[arr, draw=green!45!black, very thick] ([yshift=0.55cm]chk.east) -- ++(0.45,0) |- (ok.west);
-    \draw[arr, draw=red!65!black, very thick] ([yshift=-0.55cm]chk.east) -- ++(0.45,0) |- (ce.west);
+    \coordinate (b2) at ($(psp.east)!0.5!(r2.west)$);
+    \draw[arr] ([yshift=7pt]psp.east)  -| (b2) |- (r1.west);
+    \draw[arr] (psp.east)              -- (r2.west);
+    \draw[arr] ([yshift=-7pt]psp.east) -| (b2) |- (r3.west);
+
+    \coordinate (b3) at ($(r2.east)!0.5!(mc.west)$);
+    \draw[arr] (r1.east) -| (b3) |- ([yshift=7pt]mc.west);
+    \draw[arr] (r2.east) -- (mc.west);
+    \draw[arr] (r3.east) -| (b3) |- ([yshift=-7pt]mc.west);
+
+    \coordinate (b4) at ($(mc.east)!0.5!(ok.west)$);
+    \draw[arr, draw=green!55!black, very thick] ([yshift=7pt]mc.east)  -| (b4) |- (ok.west);
+    \draw[arr, draw=red!70!black, very thick]   ([yshift=-7pt]mc.east) -| (b4) |- (ce.west);
 \end{tikzpicture}%
 }
-\caption{Fase 2 da abordagem proposta -- \textit{Verificação Formal do Modelo}, integrando as rotas do catálogo PSP-UPPAAL \cite{vogel2023} sobre os dois modelos unificados.}
+\caption{Fase 2 da abordagem -- \textit{Verificação Formal do Modelo}, integrando as rotas da Tabela~3 do catálogo PSP-UPPAAL \cite{vogel2023} com medições isoladas por consulta no \texttt{verifyta}.}
 \label{fig:method_verification}
 \end{figure}

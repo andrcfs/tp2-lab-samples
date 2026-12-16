@@ -2,21 +2,20 @@
 <!DOCTYPE nta PUBLIC '-//Uppaal Team//DTD Flat System 1.6//EN' 'http://www.it.uu.se/research/group/darts/uppaal/flat-1_6.dtd'>
 <nta>
 	<declaration>// =============================================================================
-// Lab Samples Logistics (RoboMAX) - TP2: Verificacao com PSP-UPPAAL
-// 5 automatos do sistema + 4 observadores PSP (REQ-01, REQ-03, REQ-04, REQ-05)
-// Premissas: enfermeira/codigo de barras fora do escopo (disparam SampleBox.locked);
-// agentes previamente autorizados; logging integrado aos agentes.
+// Lab Samples Logistics (RoboMAX) - Verificacao Formal com Catalogo PSP-UPPAAL
+// Escala temporal: 1 u.t. = 1 minuto (calibrada conforme diretriz CLSI GP44-A4)
+// 5 automatos do sistema + 4 observadores PSP (REQ-01a, REQ-03, REQ-04, REQ-05)
 // =============================================================================
 const int NBOXES = 2;
 const int CATALOG_SIZE = 10;
 const int MAX_BATCH = 4;
 
-// true = controlador nominal (ordenacao por menor lifespan)
-// false = contraexemplo (estado sorting_by_lifetime visitado sem aplicar a ordenacao)
+// true = controlador nominal (ordenacao EDF por menor lifespan residual)
+// false = contraexemplo (estado sorting_by_lifetime visitado sem reordenar)
 const bool ENABLE_SORTING = true;
 
-// REQ-01a: menor lifespan da classe de rotina (limite por caixa)
-const int T_LIFESPAN = 28;
+// REQ-01a: limite maximo de turnaround da caixa para janela STAT (30 min, CLSI)
+const int T_LIFESPAN = 30;
 
 typedef int[1, NBOXES] box_id_t;
 typedef int[0, NBOXES] box_slot_t;
@@ -24,9 +23,12 @@ typedef int[1, MAX_BATCH] batch_size_t;
 typedef int[0, CATALOG_SIZE - 1] catalog_idx_t;
 typedef int[0, CATALOG_SIZE] sample_ref_t;
 
-// Catalogo de 10 amostras (codigo de barras e lifespan em u.t.)
+// Catalogo CLSI GP44-A4 (1 u.t. = 1 min):
+// 101..106: Exames bioquimicos de rotina (60, 90 e 120 min - limite classico de 2h CLSI GP44-A4)
+// 107..110: Exames urgentes/STAT termolabeis (22 a 28 min, janela critica de 15-30 min)
+// Nota: seed=6, qty=4 sorteia [107,108,109,110] -&gt; [28,26,24,22] (lote 100% STAT em ordem reversa)
 const int CATALOG_BARCODE[CATALOG_SIZE] = {101, 102, 103, 104, 105, 106, 107, 108, 109, 110};
-const int CATALOG_TTL[CATALOG_SIZE]     = { 32,  20,  28,  22,  42,  24,  30,  23,  36,  45};
+const int CATALOG_TTL[CATALOG_SIZE]     = { 60,  60,  90,  90, 120, 120,  28,  26,  24,  22};
 
 // Canais do sistema
 chan req_delivery[box_id_t];
@@ -40,18 +42,18 @@ chan release_station;
 broadcast chan human_take;
 broadcast chan human_done;
 
-// Canais de observacao (instrumentacao PSP-UPPAAL: sinal emitido ao entrar no estado)
+// Canais de observacao (instrumentacao PSP-UPPAAL indexada por caixa/etapa)
 broadcast chan obs_locked[box_id_t];
 broadcast chan obs_open[box_id_t];
 broadcast chan obs_empty[box_id_t];
 broadcast chan obs_transit[box_id_t];
 broadcast chan obs_atlab[box_id_t];
-broadcast chan obs_bas;
-broadcast chan obs_busy;
+broadcast chan obs_bas[box_id_t];
+broadcast chan obs_busy[box_id_t];
 broadcast chan obs_rc[6]; // 0 pick_up,1 unlocking,2 scanning,3 sorting,4 loading,5 complete
 
 clock op_clk;
-clock elapsed_time[box_id_t]; // lifespan continuo desde SampleBox.locked
+clock elapsed_time[box_id_t]; // tempo continuo desde o lacre/despacho (SampleBox.locked)
 
 bool human_present = false;
 bool can_toggle_presence = true;
@@ -59,16 +61,15 @@ box_slot_t active_box = 0;
 bool box_in_pipeline[box_id_t];
 bool ready_to_dispatch[box_id_t];
 
-int[0, MAX_BATCH] box_initial_qty[box_id_t];
 int[0, MAX_BATCH] box_rem_qty[box_id_t];
 sample_ref_t box_samples[box_id_t][MAX_BATCH];
 
-// REQ-01b: alguma amostra foi carregada apos exceder o proprio lifespan
-bool protocol_violation = false;
+// Rastreamento causal nao-intrusivo de precedencia para verificacao de ordem FIFO
+bool waiting_at_lab[box_id_t];
+bool older_arrival[box_id_t][box_id_t];
 
 void draw_box_samples(box_id_t id, batch_size_t qty, catalog_idx_t seed) {
     int k;
-    box_initial_qty[id] = qty;
     box_rem_qty[id] = qty;
     for (k = 0; k &lt; MAX_BATCH; k++) {
         if (k &lt; qty) box_samples[id][k] = ((seed + k) % CATALOG_SIZE) + 1;
@@ -78,7 +79,6 @@ void draw_box_samples(box_id_t id, batch_size_t qty, catalog_idx_t seed) {
 
 void clear_box_samples(box_id_t id) {
     int k;
-    box_initial_qty[id] = 0;
     box_rem_qty[id] = 0;
     for (k = 0; k &lt; MAX_BATCH; k++) box_samples[id][k] = 0;
 }
@@ -132,6 +132,8 @@ void pop_sample(box_id_t id) {
 		</location>
 		<location id="SampleBox_open" x="300" y="300"><name x="280" y="270">open</name>
 		</location>
+		<location id="SampleBox_expired" x="450" y="300"><name x="430" y="270">expired</name>
+		</location>
 		<location id="SampleBox_EMPTY_ENTER" x="0" y="150"><name x="-20" y="120">EMPTY_ENTER</name>
 			<committed/>
 		</location>
@@ -162,19 +164,27 @@ void pop_sample(box_id_t id) {
 			<label kind="synchronisation">load_sample[id]?</label>
 			<label kind="assignment">pop_sample(id)</label>
 		</transition>
-		<transition><source ref="SampleBox_open"/><target ref="SampleBox_open"/>
+		<transition><source ref="SampleBox_open"/><target ref="SampleBox_expired"/>
 			<label kind="guard">elapsed_time[id] &gt; next_sample_ttl(id)</label>
 			<label kind="synchronisation">load_sample[id]?</label>
-			<label kind="assignment">protocol_violation = true, pop_sample(id)</label>
+			<label kind="assignment">pop_sample(id)</label>
+		</transition>
+		<transition><source ref="SampleBox_expired"/><target ref="SampleBox_expired"/>
+			<label kind="synchronisation">load_sample[id]?</label>
+			<label kind="assignment">pop_sample(id)</label>
 		</transition>
 		<transition><source ref="SampleBox_open"/><target ref="SampleBox_EMPTY_ENTER"/>
 			<label kind="synchronisation">finish_box[id]?</label>
-			<label kind="assignment">clear_box_samples(id)</label>
+			<label kind="assignment">clear_box_samples(id), elapsed_time[id] = 0</label>
+		</transition>
+		<transition><source ref="SampleBox_expired"/><target ref="SampleBox_EMPTY_ENTER"/>
+			<label kind="synchronisation">finish_box[id]?</label>
+			<label kind="assignment">clear_box_samples(id), elapsed_time[id] = 0</label>
 		</transition>
 		<transition><source ref="SampleBox_open"/><target ref="SampleBox_EMPTY_ENTER"/>
 			<label kind="guard">active_box == id</label>
 			<label kind="synchronisation">human_done?</label>
-			<label kind="assignment">clear_box_samples(id)</label>
+			<label kind="assignment">clear_box_samples(id), elapsed_time[id] = 0</label>
 		</transition>
 		<transition><source ref="SampleBox_EMPTY_ENTER"/><target ref="SampleBox_empty"/>
 			<label kind="synchronisation">obs_empty[id]!</label>
@@ -193,7 +203,7 @@ void pop_sample(box_id_t id) {
 			<committed/>
 		</location>
 		<location id="Transport_in_transit" x="360" y="0"><name x="340" y="-30">in_transit</name>
-			<label kind="invariant" x="340" y="15">elapsed_time[id] &lt;= 3</label>
+			<label kind="invariant" x="340" y="15">elapsed_time[id] &lt;= 5</label>
 		</location>
 		<location id="Transport_ATLAB_ENTER" x="480" y="0"><name x="460" y="-30">ATLAB_ENTER</name>
 			<committed/>
@@ -212,7 +222,7 @@ void pop_sample(box_id_t id) {
 			<label kind="synchronisation">obs_transit[id]!</label>
 		</transition>
 		<transition><source ref="Transport_in_transit"/><target ref="Transport_ATLAB_ENTER"/>
-			<label kind="guard">elapsed_time[id] &gt;= 2</label>
+			<label kind="guard">elapsed_time[id] &gt;= 3</label>
 			<label kind="synchronisation">arrive_lab[id]!</label>
 		</transition>
 		<transition><source ref="Transport_ATLAB_ENTER"/><target ref="Transport_at_lab"/>
@@ -231,8 +241,34 @@ void pop_sample(box_id_t id) {
 		<declaration>box_slot_t fila[NBOXES];
 int[0, NBOXES] q_size = 0;
 box_id_t collecting_id = 1;
-void enqueue(box_id_t id) { fila[q_size] = id; q_size++; active_box = fila[0]; can_toggle_presence = true; }
-void dequeue() { int i; box_in_pipeline[fila[0]] = false; q_size--; for (i = 0; i &lt; q_size; i++) fila[i] = fila[i + 1]; fila[q_size] = 0; active_box = fila[0]; can_toggle_presence = true; }</declaration>
+
+void enqueue(box_id_t id) {
+    int j;
+    for (j = 1; j &lt;= NBOXES; j++) {
+        if (waiting_at_lab[j]) older_arrival[j][id] = true;
+    }
+    waiting_at_lab[id] = true;
+    fila[q_size] = id;
+    q_size++;
+    active_box = fila[0];
+    can_toggle_presence = true;
+}
+
+void mark_served(box_id_t id) {
+    int k;
+    waiting_at_lab[id] = false;
+    for (k = 1; k &lt;= NBOXES; k++) older_arrival[id][k] = false;
+}
+
+void dequeue() {
+    int i;
+    box_in_pipeline[fila[0]] = false;
+    q_size--;
+    for (i = 0; i &lt; q_size; i++) fila[i] = fila[i + 1];
+    fila[q_size] = 0;
+    active_box = fila[0];
+    can_toggle_presence = true;
+}</declaration>
 		<location id="TrackSystem_idle" x="0" y="0"><name x="-20" y="-30">idle</name>
 		</location>
 		<location id="TrackSystem_collecting_samples" x="120" y="-120"><name x="100" y="-150">collecting_samples</name>
@@ -260,8 +296,14 @@ void dequeue() { int i; box_in_pipeline[fila[0]] = false; q_size--; for (i = 0; 
 			<label kind="guard">!box_in_pipeline[i]</label>
 			<label kind="assignment">collecting_id = i, box_in_pipeline[i] = true</label>
 		</transition>
+		<transition><source ref="TrackSystem_idle"/><target ref="TrackSystem_BAS_ENTER"/>
+			<label kind="select">i : box_id_t</label>
+			<label kind="synchronisation">arrive_lab[i]?</label>
+			<label kind="assignment">enqueue(i)</label>
+		</transition>
 		<transition><source ref="TrackSystem_collecting_samples"/><target ref="TrackSystem_requesting_delivery"/>
 			<label kind="synchronisation">req_delivery[collecting_id]!</label>
+			<label kind="assignment">collecting_id = 1</label>
 		</transition>
 		<transition><source ref="TrackSystem_requesting_delivery"/><target ref="TrackSystem_collecting_samples"/>
 			<label kind="select">i : box_id_t</label>
@@ -274,7 +316,7 @@ void dequeue() { int i; box_in_pipeline[fila[0]] = false; q_size--; for (i = 0; 
 			<label kind="assignment">enqueue(i)</label>
 		</transition>
 		<transition><source ref="TrackSystem_BAS_ENTER"/><target ref="TrackSystem_box_at_station"/>
-			<label kind="synchronisation">obs_bas!</label>
+			<label kind="synchronisation">obs_bas[active_box]!</label>
 		</transition>
 		<transition><source ref="TrackSystem_box_at_station"/><target ref="TrackSystem_box_at_station"/>
 			<label kind="select">i : box_id_t</label>
@@ -282,17 +324,25 @@ void dequeue() { int i; box_in_pipeline[fila[0]] = false; q_size--; for (i = 0; 
 			<label kind="assignment">enqueue(i)</label>
 		</transition>
 		<transition><source ref="TrackSystem_box_at_station"/><target ref="TrackSystem_BUSY_ROBOT"/>
-			<label kind="synchronisation">obs_busy!</label>
+			<label kind="synchronisation">obs_busy[active_box]!</label>
 		</transition>
 		<transition><source ref="TrackSystem_box_at_station"/><target ref="TrackSystem_BUSY_HUMAN"/>
 			<label kind="guard">human_present</label>
-			<label kind="synchronisation">obs_busy!</label>
+			<label kind="synchronisation">obs_busy[active_box]!</label>
 		</transition>
 		<transition><source ref="TrackSystem_BUSY_ROBOT"/><target ref="TrackSystem_station_busy"/>
 			<label kind="synchronisation">pick_up_box!</label>
+			<label kind="assignment">mark_served(active_box)</label>
 		</transition>
 		<transition><source ref="TrackSystem_BUSY_HUMAN"/><target ref="TrackSystem_station_busy"/>
 			<label kind="synchronisation">human_take!</label>
+			<label kind="assignment">mark_served(active_box)</label>
+		</transition>
+		<transition><source ref="TrackSystem_station_busy"/><target ref="TrackSystem_station_busy"/>
+			<label kind="select">i : box_id_t</label>
+			<label kind="guard">!box_in_pipeline[i]</label>
+			<label kind="synchronisation">req_delivery[i]!</label>
+			<label kind="assignment">box_in_pipeline[i] = true</label>
 		</transition>
 		<transition><source ref="TrackSystem_station_busy"/><target ref="TrackSystem_station_busy"/>
 			<label kind="select">i : box_id_t</label>
@@ -405,7 +455,7 @@ void dequeue() { int i; box_in_pipeline[fila[0]] = false; q_size--; for (i = 0; 
 		<location id="HumanOperator_present" x="300" y="0"><name x="280" y="-30">present</name>
 		</location>
 		<location id="HumanOperator_working" x="300" y="200"><name x="280" y="170">working</name>
-			<label kind="invariant" x="280" y="215">op_clk &lt;= 2</label>
+			<label kind="invariant" x="280" y="215">op_clk &lt;= 4</label>
 		</location>
 		<init ref="HumanOperator_away"/>
 		<transition><source ref="HumanOperator_away"/><target ref="HumanOperator_present"/>
@@ -421,8 +471,9 @@ void dequeue() { int i; box_in_pipeline[fila[0]] = false; q_size--; for (i = 0; 
 			<label kind="assignment">op_clk = 0</label>
 		</transition>
 		<transition><source ref="HumanOperator_working"/><target ref="HumanOperator_present"/>
-			<label kind="guard">op_clk &gt;= 1</label>
+			<label kind="guard">op_clk &gt;= 2</label>
 			<label kind="synchronisation">human_done!</label>
+			<label kind="assignment">op_clk = 0</label>
 		</transition>
 	</template>
 	<template>
@@ -449,6 +500,7 @@ void dequeue() { int i; box_in_pipeline[fila[0]] = false; q_size--; for (i = 0; 
 		</transition>
 		<transition><source ref="Obs_REQ01_CHECK"/><target ref="Obs_REQ01_INIT"/>
 			<label kind="guard">c &lt;= T_LIFESPAN</label>
+			<label kind="assignment">c = 0</label>
 		</transition>
 		<transition><source ref="Obs_REQ01_CHECK"/><target ref="Obs_REQ01_ERROR"/>
 			<label kind="guard">c &gt; T_LIFESPAN</label>
@@ -497,6 +549,7 @@ void dequeue() { int i; box_in_pipeline[fila[0]] = false; q_size--; for (i = 0; 
 	</template>
 	<template>
 		<name>Obs_REQ04</name>
+		<parameter>const box_id_t id</parameter>
 		<declaration></declaration>
 		<location id="Obs_REQ04_INIT" x="0" y="0"><name x="-20" y="-30">INIT</name>
 		</location>
@@ -508,22 +561,19 @@ void dequeue() { int i; box_in_pipeline[fila[0]] = false; q_size--; for (i = 0; 
 		</location>
 		<init ref="Obs_REQ04_INIT"/>
 		<transition><source ref="Obs_REQ04_INIT"/><target ref="Obs_REQ04_WAIT_BUSY"/>
-			<label kind="synchronisation">obs_bas?</label>
+			<label kind="synchronisation">obs_bas[id]?</label>
+		</transition>
+		<transition><source ref="Obs_REQ04_INIT"/><target ref="Obs_REQ04_ERROR"/>
+			<label kind="synchronisation">obs_open[id]?</label>
 		</transition>
 		<transition><source ref="Obs_REQ04_WAIT_BUSY"/><target ref="Obs_REQ04_WAIT_OPEN"/>
-			<label kind="synchronisation">obs_busy?</label>
+			<label kind="synchronisation">obs_busy[id]?</label>
 		</transition>
 		<transition><source ref="Obs_REQ04_WAIT_BUSY"/><target ref="Obs_REQ04_ERROR"/>
-			<label kind="synchronisation">obs_open[1]?</label>
+			<label kind="synchronisation">obs_open[id]?</label>
 		</transition>
 		<transition><source ref="Obs_REQ04_WAIT_OPEN"/><target ref="Obs_REQ04_INIT"/>
-			<label kind="synchronisation">obs_open[1]?</label>
-		</transition>
-		<transition><source ref="Obs_REQ04_WAIT_BUSY"/><target ref="Obs_REQ04_ERROR"/>
-			<label kind="synchronisation">obs_open[2]?</label>
-		</transition>
-		<transition><source ref="Obs_REQ04_WAIT_OPEN"/><target ref="Obs_REQ04_INIT"/>
-			<label kind="synchronisation">obs_open[2]?</label>
+			<label kind="synchronisation">obs_open[id]?</label>
 		</transition>
 	</template>
 	<template>
@@ -608,52 +658,68 @@ void dequeue() { int i; box_in_pipeline[fila[0]] = false; q_size--; for (i = 0; 
 	<system>system SampleBox, Transport, TrackSystem, RobotController, HumanOperator, Obs_REQ01, Obs_REQ03, Obs_REQ04, Obs_REQ05;</system>
 	<queries>
 		<query>
-			<formula>A[] not (Obs_REQ01(1).ERROR or Obs_REQ01(2).ERROR)</formula>
-			<comment>REQ-01a Time-constrained Response Globally (Observer): locked -&gt; empty em ate T_LIFESPAN</comment>
+			<formula>A[] forall (i : box_id_t) not Obs_REQ01(i).ERROR</formula>
+			<comment>REQ-01a Time-constrained Response Globally (Observer): locked -&gt; empty em ate T_LIFESPAN (30 min)</comment>
 		</query>
 		<query>
-			<formula>A[] not protocol_violation</formula>
-			<comment>REQ-01b Absence Globally (Formula): nenhuma amostra carregada apos o proprio lifespan (classe critica)</comment>
+			<formula>A[] forall (i : box_id_t) not SampleBox(i).expired</formula>
+			<comment>REQ-01b Absence Globally (Formula Only, Padrao #1): nenhuma amostra entra em SampleBox(i).expired</comment>
 		</query>
 		<query>
 			<formula>(SampleBox(1).locked and Transport(1).in_transit) --&gt; (TrackSystem.box_at_station and active_box == 1)</formula>
-			<comment>REQ-02 Response Globally (Formula) - caixa 1</comment>
+			<comment>REQ-02 Response Globally (Formula Only, Padrao #11) - caixa 1</comment>
 		</query>
 		<query>
 			<formula>(SampleBox(2).locked and Transport(2).in_transit) --&gt; (TrackSystem.box_at_station and active_box == 2)</formula>
-			<comment>REQ-02 Response Globally (Formula) - caixa 2</comment>
+			<comment>REQ-02 Response Globally (Formula Only, Padrao #11) - caixa 2</comment>
 		</query>
 		<query>
-			<formula>A[] not (Obs_REQ03(1).ERROR or Obs_REQ03(2).ERROR)</formula>
-			<comment>REQ-03 Universality Between (Observer): caixa trancada entre in_transit e at_lab</comment>
+			<formula>A[] forall (i : box_id_t) not Obs_REQ03(i).ERROR</formula>
+			<comment>REQ-03 Universality Between (Observer): caixa permanece locked entre in_transit e at_lab</comment>
 		</query>
 		<query>
-			<formula>A[] not Obs_REQ04.ERROR</formula>
-			<comment>REQ-04 Response Chain 1-N (Observer): ordem station_busy antes de open</comment>
+			<formula>A[] forall (i : box_id_t) not Obs_REQ04(i).ERROR</formula>
+			<comment>REQ-04 Response Chain 1-N (Observer, indexado por caixa): ordem box_at_station -&gt; station_busy -&gt; open</comment>
 		</query>
 		<query>
-			<formula>Obs_REQ04.WAIT_BUSY --&gt; Obs_REQ04.INIT</formula>
-			<comment>REQ-04 Response Chain 1-N (Observer): cadeia sempre concluida</comment>
+			<formula>Obs_REQ04(1).WAIT_BUSY --&gt; Obs_REQ04(1).INIT</formula>
+			<comment>REQ-04 Response Chain 1-N (Observer): conclusao eventual da cadeia - caixa 1</comment>
+		</query>
+		<query>
+			<formula>Obs_REQ04(2).WAIT_BUSY --&gt; Obs_REQ04(2).INIT</formula>
+			<comment>REQ-04 Response Chain 1-N (Observer): conclusao eventual da cadeia - caixa 2</comment>
 		</query>
 		<query>
 			<formula>A[] not Obs_REQ05.ERROR</formula>
-			<comment>REQ-05 Response Chain 1-N (Observer): ordem das etapas do robo</comment>
+			<comment>REQ-05 Response Chain 1-N (Observer): ordem estrita das etapas do RobotController</comment>
 		</query>
 		<query>
 			<formula>Obs_REQ05.ACTIVE --&gt; Obs_REQ05.INIT</formula>
-			<comment>REQ-05 Response Chain 1-N (Observer): cadeia sempre concluida</comment>
+			<comment>REQ-05 Response Chain 1-N (Observer): conclusao eventual do ciclo do RobotController</comment>
 		</query>
 		<query>
 			<formula>A[] not deadlock</formula>
-			<comment>REQ-06 Ausencia de deadlock (nativa)</comment>
+			<comment>REQ-06 Ausencia de deadlock (verificacao estrutural nativa UPPAAL)</comment>
+		</query>
+		<query>
+			<formula>A[] forall (i : box_id_t) forall (j : box_id_t) (((TrackSystem.BUSY_ROBOT or TrackSystem.BUSY_HUMAN) and active_box == i) imply not older_arrival[j][i])</formula>
+			<comment>FIFO-01 Ordem estrita FIFO na estacao: nenhuma caixa ultrapassa outra que chegou antes</comment>
+		</query>
+		<query>
+			<formula>A[] forall (i : box_id_t) (Obs_REQ01(i).WAITING imply Obs_REQ01(i).c &lt;= 27)</formula>
+			<comment>WCET-01 Limite superior verificado do tempo de ciclo no pior caso (c &lt;= 27 min &lt; 30 min)</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; (Obs_REQ01(1).WAITING and Obs_REQ01(1).c == 27)</formula>
+			<comment>WCET-02 Atingibilidade exata do pior caso (supremo c == 27 min alcancavel)</comment>
 		</query>
 		<query>
 			<formula>E&lt;&gt; HumanOperator.working</formula>
-			<comment>Witness: operador humano processa uma caixa</comment>
+			<comment>WIT-01 Testemunha de alcancabilidade: operador humano processa uma caixa</comment>
 		</query>
 		<query>
-			<formula>E&lt;&gt; (RobotController.loading_into_analyzer and box_initial_qty[active_box] == MAX_BATCH)</formula>
-			<comment>Witness: robo processa lote maximo</comment>
+			<formula>E&lt;&gt; (RobotController.loading_into_analyzer and box_rem_qty[active_box] == MAX_BATCH)</formula>
+			<comment>WIT-02 Testemunha de alcancabilidade: robo inicia carregamento de lote maximo (4 amostras)</comment>
 		</query>
 	</queries>
 </nta>

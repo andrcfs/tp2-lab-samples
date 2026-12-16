@@ -12,7 +12,7 @@
     % =========================================================
     % (a) Obs_REQ01: Time-constrained Response Globally
     % =========================================================
-    \node[font=\footnotesize\bfseries, anchor=west] at (-0.6, 2.55) {(a) \texttt{Obs\_REQ01(id)} -- \textit{Time-constrained Response Globally} (\texttt{SampleBox.locked} $\to$ \texttt{empty} em $\le T_{\text{lifespan}}$)};
+    \node[font=\footnotesize\bfseries, anchor=west] at (-0.6, 2.55) {(a) \texttt{Obs\_REQ01(id)} -- \textit{Time-constrained Response Globally} (\texttt{SampleBox.locked} $\to$ \texttt{empty} em $\le T_{\text{LIFESPAN}} = 30\,$min)};
 
     \node[initloc, label={[font=\footnotesize\bfseries]above:INIT}] (a-init) at (0.6, 1.25) {};
     \node[loc, label={[font=\footnotesize\bfseries]above:WAITING},
@@ -25,7 +25,7 @@
     \draw[edg] (a-wait) -- (a-chk)
         node[midway, right=3pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_empty[id]?}}};
     \draw[edg] (a-chk.west) .. controls (3.6, -0.25) and (1.5, 0.40) .. (a-init.south)
-        node[midway, below left=0pt] {{\color{green!45!black}\scriptsize\texttt{c <= T\_LIFESPAN}}};
+        node[midway, below left=0pt] {{\color{green!45!black}\scriptsize\texttt{c <= T\_LIFESPAN}} / {\color{blue!65!black}\scriptsize\texttt{c := 0}}};
     \draw[edg, draw=red!70!black] (a-chk.east) .. controls (9.2, -0.25) and (11.3, 0.40) .. (a-err.south)
         node[midway, below right=0pt] {{\color{red!70!black}\scriptsize\texttt{c > T\_LIFESPAN}}};
     \draw[edg, draw=red!70!black] (a-wait) -- (a-err)
@@ -41,7 +41,7 @@
     \node[errloc, label={[font=\footnotesize\bfseries, text=red!75!black]above:ERROR}] (b-err) at (12.2, -3.10) {};
 
     \draw[edg] (b-out) .. controls (0.0, -1.95) and (1.2, -1.95) .. (b-out)
-        node[midway, above=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_locked?}}{\color{blue!65!black}\scriptsize\texttt{(p:=1)}} / {\color{cyan!60!blue}\scriptsize\texttt{obs\_open?}}{\color{blue!65!black}\scriptsize\texttt{(p:=0)}}};
+        node[midway, above=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_locked[id]?}}{\color{blue!65!black}\scriptsize\texttt{(p:=1)}} / {\color{cyan!60!blue}\scriptsize\texttt{obs\_open[id]?}}{\color{blue!65!black}\scriptsize\texttt{(p:=0)}}};
     \draw[edg] ([yshift=4pt]b-out.east) -- ([yshift=4pt]b-in.west)
         node[midway, above=2pt] {{\color{green!45!black}\scriptsize\texttt{p}} / {\color{cyan!60!blue}\scriptsize\texttt{obs\_transit[id]?}}};
     \draw[edg] ([yshift=-4pt]b-in.west) .. controls (4.8, -3.85) and (2.6, -3.85) .. ([yshift=-4pt]b-out.east)
@@ -52,42 +52,42 @@
         node[midway, above=1pt] {{\color{red!70!black}\scriptsize\texttt{!p}} / {\color{cyan!60!blue}\scriptsize\texttt{obs\_transit[id]?}}};
 
     % =========================================================
-    % (c) Obs_REQ04: Response Chain 1-N Globally (Estacao)
+    % (c) Obs_REQ04(id): Response Chain 1-N Globally (indexado por caixa)
     % =========================================================
-    \node[font=\footnotesize\bfseries, anchor=west] at (-0.6, -4.85) {(c) \texttt{Obs\_REQ04} -- \textit{Response Chain $1\text{--}N$ Globally} (\texttt{box\_at\_station} $\to$ \texttt{station\_busy} seguido de \texttt{SampleBox.open})};
+    \node[font=\footnotesize\bfseries, anchor=west] at (-0.6, -4.85) {(c) \texttt{Obs\_REQ04(id)} -- \textit{Response Chain $1\text{--}N$ Globally} indexado por caixa (\texttt{box\_at\_station} $\to$ \texttt{station\_busy} $\to$ \texttt{open})};
 
     \node[initloc, label={[font=\footnotesize\bfseries]above:INIT}] (c-init) at (0.6, -6.10) {};
     \node[loc, label={[font=\footnotesize\bfseries]above:WAIT\_BUSY}] (c-wb) at (4.8, -6.10) {};
     \node[loc, label={[font=\footnotesize\bfseries]above:WAIT\_OPEN}] (c-wo) at (9.0, -6.10) {};
     \node[errloc, label={[font=\footnotesize\bfseries, text=red!75!black]above:ERROR}] (c-err) at (12.4, -6.10) {};
 
-    \draw[edg] (c-init) -- (c-wb) node[midway, above=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_bas?}}};
-    \draw[edg] (c-wb) -- (c-wo) node[midway, above=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_busy?}}};
-    \draw[edg] (c-wo.south) .. controls (6.5, -7.10) and (3.0, -7.10) .. (c-init.south)
-        node[midway, below=1pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_open[1..2]?}}};
-    \draw[edg, draw=red!70!black] (c-wb.south) .. controls (7.2, -7.35) and (10.5, -7.35) .. (c-err.south)
-        node[pos=0.62, below=1pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_open[1..2]?}}};
+    \draw[edg] (c-init) -- (c-wb) node[midway, above=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_bas[id]?}}};
+    \draw[edg] (c-wb) -- (c-wo) node[midway, above=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_busy[id]?}}};
+    \draw[edg] (c-wo.south) .. controls (6.5, -7.05) and (3.0, -7.05) .. (c-init.south)
+        node[midway, below=1pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_open[id]?}}};
+    \draw[edg, draw=red!70!black] (c-wb.south) .. controls (7.2, -7.40) and (10.5, -7.40) .. (c-err.south)
+        node[pos=0.62, below=1pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_open[id]?}} (\textit{ou de} \texttt{INIT})};
 
     % =========================================================
     % (d) Obs_REQ05: Response Chain 1-N Globally (Robo, 5 elos)
     % =========================================================
-    \node[font=\footnotesize\bfseries, anchor=west] at (-0.6, -7.85) {(d) \texttt{Obs\_REQ05} -- \textit{Response Chain $1\text{--}N$ Globally} (\texttt{pick\_up} $\to$ cadeia sequencial \texttt{obs\_rc[1..5]} indexada por $k$)};
+    \node[font=\footnotesize\bfseries, anchor=west] at (-0.6, -8.00) {(d) \texttt{Obs\_REQ05} -- \textit{Response Chain $1\text{--}N$ Globally} (\texttt{pick\_up} $\to$ cadeia sequencial \texttt{obs\_rc[1..5]} indexada por $k$)};
 
-    \node[initloc, label={[font=\footnotesize\bfseries]above:INIT}] (d-init) at (0.6, -9.85) {};
-    \node[loc, label={[font=\footnotesize\bfseries]below:ACTIVE}] (d-act) at (6.6, -9.85) {};
-    \node[errloc, label={[font=\footnotesize\bfseries, text=red!75!black]above:ERROR}] (d-err) at (12.4, -9.85) {};
+    \node[initloc, label={[font=\footnotesize\bfseries]above:INIT}] (d-init) at (0.6, -9.95) {};
+    \node[loc, label={[font=\footnotesize\bfseries]below:ACTIVE}] (d-act) at (6.6, -9.95) {};
+    \node[errloc, label={[font=\footnotesize\bfseries, text=red!75!black]above:ERROR}] (d-err) at (12.4, -9.95) {};
 
     \draw[edg] ([yshift=4pt]d-init.east) -- ([yshift=4pt]d-act.west)
         node[midway, above=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_rc[0]?}} / {\color{blue!65!black}\scriptsize\texttt{k := 1}}};
-    \draw[edg] ([yshift=-4pt]d-act.west) .. controls (4.6, -10.65) and (2.6, -10.65) .. ([yshift=-4pt]d-init.east)
+    \draw[edg] ([yshift=-4pt]d-act.west) .. controls (4.6, -10.75) and (2.6, -10.75) .. ([yshift=-4pt]d-init.east)
         node[midway, below=2pt] {{\color{green!45!black}\scriptsize\texttt{k == 5}} / {\color{cyan!60!blue}\scriptsize\texttt{obs\_rc[5]?}} / {\color{blue!65!black}\scriptsize\texttt{k := 0}}};
-    \draw[edg] (d-act) .. controls (5.9, -8.65) and (7.3, -8.65) .. (d-act)
+    \draw[edg] (d-act) .. controls (5.9, -8.75) and (7.3, -8.75) .. (d-act)
         node[midway, above=2pt] {{\color{green!45!black}\scriptsize\texttt{k == j}} / {\color{cyan!60!blue}\scriptsize\texttt{obs\_rc[j]?}} ($j \in 1..4$) / {\color{blue!65!black}\scriptsize\texttt{k++}}};
     \draw[edg, draw=red!70!black] (d-act) -- (d-err)
         node[midway, above=2pt] {{\color{red!70!black}\scriptsize\texttt{k != j}}}
         node[midway, below=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{obs\_rc[j]?}}};
 \end{tikzpicture}%
 }
-\caption{Autômatos observadores instanciados segundo a Tabela~3 (p.~15) do catálogo PSP-UPPAAL \cite{vogel2023} para \texttt{REQ-01}, \texttt{REQ-03}, \texttt{REQ-04} e \texttt{REQ-05}, compostos simultaneamente em \texttt{LabSamples\_Mission.xml}.}
+\caption{Autômatos observadores instanciados segundo a Tabela~3 do catálogo PSP-UPPAAL \cite{vogel2023} para \texttt{REQ-01a}, \texttt{REQ-03}, \texttt{REQ-04} (indexado por \texttt{id}) e \texttt{REQ-05}, compostos simultaneamente em \texttt{LabSamples\_Mission.xml}.}
 \label{fig:observers}
 \end{figure}

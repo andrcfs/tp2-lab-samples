@@ -7,14 +7,14 @@
     midbox/.style={rectangle, rounded corners=5pt, draw=teal!70!black, very thick, fill=teal!10, inner sep=6pt, align=center, font=\scriptsize},
     arr/.style={->, very thick, draw=teal!70!black}
 ]
-    % Left: ANTES (TP1)
+    % Left: ANTES (Modelo Preliminar)
     \node[panel=red, text width=5.6cm] (before) at (0, 0) {
-        \centering\textbf{\footnotesize ANTES -- Projeto Inicial (TP1, Ad-Hoc)}\\[5pt]
+        \centering\textbf{\footnotesize ANTES -- Modelo Preliminar (\textit{Ad-Hoc})}\\[5pt]
         \raggedright
         \textbf{1. Requisitos e Verificação:}\\
         $\bullet$ Prosa informal (\texttt{PA1--2}, \texttt{RF1--4}, \texttt{RNF1--5})\\
         $\bullet$ 14 consultas CTL diretas (\texttt{Q1--Q14})\\
-        $\bullet$ Predicados em variáveis (\texttt{robot\_authorized}, \texttt{reception\_logged}, \texttt{is\_active\_box\_sorted()})\\
+        $\bullet$ Predicados sobre variáveis (\texttt{robot\_authorized}, \texttt{reception\_logged}, \texttt{is\_active\_box\_sorted()})\\
         $\bullet$ Sem \textit{Between}, \textit{Response Chain} ou prazo TCTL\\[5pt]
         \textbf{2. Arquitetura (4 Autômatos Acoplados):}\\
         $\bullet$ \texttt{SampleBox}: mistura transporte e gaveta\\
@@ -28,37 +28,36 @@
         \textbf{\footnotesize Aplicação do}\\[-1pt]
         \textbf{\footnotesize Framework}\\[-1pt]
         \textbf{\footnotesize PSP-UPPAAL}\\[3pt]
-        \scriptsize \cite{vogel2023} (Tab.~3, p.~15)\\[4pt]
+        \scriptsize \cite{vogel2023} (Tabela~3)\\[4pt]
         \raggedright
         \textbf{1.} Reescrita em \textit{Structured English} (\cite{autili2015})\\
         \textbf{2.} Desacoplamento em estados monitoráveis\\
-        \textbf{3.} Remoção de \textit{auth} e variáveis auxiliares\\
+        \textbf{3.} Escala clínica CLSI ($1\text{ u.t.}=1\text{ min}$)\\
         \textbf{4.} Instrumentação $M \to M'$ (\texttt{C} + \texttt{broadcast})\\
         \textbf{5.} Composição $M' \parallel O$ em 2 XMLs
     };
 
-    % Right: DEPOIS (TP2)
-    \node[panel=green!60!black, text width=5.9cm] (after) at (11.75, 0) {
-        \centering\textbf{\footnotesize DEPOIS -- Modelo Refatorado (TP2, PSP-UPPAAL)}\\[5pt]
+    % Right: DEPOIS (Modelo Refatorado)
+    \node[panel=green!60!black, text width=5.9cm] (after) at (11.80, 0) {
+        \centering\textbf{\footnotesize DEPOIS -- Modelo Refatorado (PSP-UPPAAL)}\\[5pt]
         \raggedright
         \textbf{1. Requisitos Padronizados (\texttt{REQ-01..REQ-06}):}\\
-        $\bullet$ \textit{Time-constrained Response} (\texttt{REQ-01}, Observer+Form.)\\
+        $\bullet$ \textit{Time-constrained Response} (\texttt{REQ-01a}, Observer)\\
+        $\bullet$ \textit{Absence Globally} (\texttt{REQ-01b}: \texttt{not expired}, Formula)\\
         $\bullet$ \textit{Response Globally} (\texttt{REQ-02}, Formula Only)\\
         $\bullet$ \textit{Universality Between} (\texttt{REQ-03}, Observer)\\
-        $\bullet$ \textit{Response Chain $1\text{--}N$} (\texttt{REQ-04}, \texttt{REQ-05}, Observer)\\
-        $\bullet$ \textit{Deadlock} nativo (\texttt{REQ-06}, cf.\ \texttt{BSN-P01})\\[5pt]
+        $\bullet$ \textit{Response Chain $1\text{--}N$} (\texttt{REQ-04(id)}, \texttt{REQ-05}, Observer)\\
+        $\bullet$ \textit{Deadlock} e ordem FIFO verificados (\texttt{REQ-06}, \texttt{FIFO-01})\\[5pt]
         \textbf{2. Arquitetura (5 Autômatos + 4 Observadores):}\\
-        $\bullet$ Desacoplamento: \texttt{SampleBox} + novo \texttt{Transport}\\
-        $\bullet$ \texttt{TrackSystem}: ciclo coleta $\to$ entrega $\to$ estação\\
-        $\bullet$ \texttt{RobotController}: \texttt{pick\_up} direto sem \textit{auth}\\
-        $\bullet$ \texttt{HumanOperator}: presença não-determinística\\
-        $\bullet$ \textbf{Observadores:} \texttt{Obs\_REQ01}, \texttt{03}, \texttt{04}, \texttt{05}
+        $\bullet$ Desacoplamento: \texttt{SampleBox} + \texttt{Transport}\\
+        $\bullet$ \texttt{TrackSystem}: pedidos independentes de \texttt{station\_busy}\\
+        $\bullet$ \texttt{RobotController} (\texttt{pick\_up} direto) + \texttt{HumanOperator}
     };
 
     \draw[arr] (before.east) -- (fw.west);
     \draw[arr] (fw.east) -- (after.west);
 \end{tikzpicture}%
 }
-\caption{Visão comparativa da evolução do projeto \textbf{antes} (TP1, modelagem e consultas CTL \textit{ad-hoc}) e \textbf{depois} (TP2, refatoração arquitetural e instrumentação pelo framework PSP-UPPAAL \cite{vogel2023}).}
+\caption{Evolução arquitetural e formal do projeto \textbf{antes} (modelagem e consultas CTL \textit{ad-hoc}) e \textbf{depois} (refatoração orientada a estados monitoráveis e instrumentação pelo catálogo PSP-UPPAAL \cite{vogel2023}).}
 \label{fig:before_after}
 \end{figure}

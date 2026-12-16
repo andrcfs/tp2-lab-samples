@@ -3,56 +3,65 @@
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
     >=Stealth,
-    box/.style={rectangle, rounded corners=4pt, draw=black!80, thick, minimum width=3.2cm, minimum height=1.9cm, inner xsep=6pt, align=center, font=\footnotesize},
-    srcbox/.style={box, fill=blue!7},
-    prembox/.style={box, fill=teal!8},
-    simbox/.style={box, fill=amber!12},
-    ntabox/.style={box, fill=purple!8, minimum width=4.0cm},
-    tag/.style={rectangle, rounded corners=2pt, draw=black!70, fill=white, font=\scriptsize\bfseries, inner sep=3pt},
-    arr/.style={->, very thick, draw=black!75}
+    box/.style={rectangle, rounded corners=4pt, draw=black!75, thick, fill=gray!8, align=center, font=\scriptsize, inner sep=5pt},
+    hbox/.style={rectangle, rounded corners=4pt, draw=blue!65!black, thick, fill=blue!7, align=center, font=\scriptsize, inner sep=5pt},
+    obox/.style={rectangle, rounded corners=4pt, draw=teal!70!black, very thick, fill=teal!9, align=center, font=\scriptsize, inner sep=6pt},
+    arr/.style={->, thick, draw=black!75}
 ]
-    \definecolor{amber}{RGB}{245,180,40}
-
-    \node[srcbox] (spec) at (0, 0) {
-        \textbf{Especificação em LN}\\[2pt]
-        \scriptsize \textit{Lab Samples Logistics}\\
-        \scriptsize Repositório RoboMAX\\
-        \scriptsize + Protocolo CLSI GP44-A4
+    \node[box, text width=3.1cm] (spec) at (0, 0.95) {
+        \textbf{Exemplar RoboMAX}\\
+        \texttt{LabSamplesNL} \cite{askarpour2021}\\
+        + Diretriz CLSI GP44-A4
     };
-    \node[tag] at (0, -1.32) {1. Domínio da Missão};
 
-    \node[prembox] (prem) at (4.4, 0) {
-        \textbf{Escopo e Premissas}\\[2pt]
-        \scriptsize $\bullet$ Etiquetagem BC pela enfermeira\\
-        \scriptsize $\bullet$ Agentes pré-autorizados\\
-        \scriptsize $\bullet$ Logging integrado ao agente\\
-        \scriptsize $\bullet$ Fila FIFO e presença humana
+    \node[box, text width=3.1cm] (assump) at (0, -0.95) {
+        \textbf{Escopo e Premissas}\\
+        Agentes pré-autorizados\\
+        Logging integrado\\
+        Escala $1\text{ u.t.} = 1\text{ min}$
     };
-    \node[tag] at (4.4, -1.32) {2. Recorte Arquitetural};
 
-    \node[simbox] (sim) at (9.0, 0) {
-        \textbf{Parametrização / Lotes}\\[2pt]
-        \scriptsize $\bullet$ Catálogo de 10 amostras\\
-        \scriptsize $\bullet$ \textit{Lifespans} ($20\text{--}45\,$u.t.)\\
-        \scriptsize $\bullet$ Sorteio de $1\text{--}4$ amostras\\
-        \scriptsize $\bullet$ Ordenação crítica EDF
+    \node[hbox, text width=3.6cm] (decomp) at (4.55, 0) {
+        \textbf{Desacoplamento Orientado a}\\
+        \textbf{Estados Monitoráveis}\\
+        Separação entre integridade\\
+        da amostra, transporte, estação\\
+        e agentes operadores \cite{vogel2023}
     };
-    \node[tag] at (9.0, -1.32) {3. Simulação em Tempo Denso};
 
-    \node[ntabox] (nta) at (14.0, 0) {
-        \textbf{Rede de 5 Autômatos ($M$)}\\[2pt]
-        \scriptsize \texttt{SampleBox} $\parallel$ \texttt{Transport}\\
-        \scriptsize $\parallel$ \texttt{TrackSystem} $\parallel$ \texttt{RobotController}\\
-        \scriptsize $\parallel$ \texttt{HumanOperator}\\
-        \scriptsize (Estados 100\% monitoráveis)
+    \node[hbox, text width=4.1cm] (auta) at (9.55, 0.95) {
+        \textbf{Fluxo Físico e Fila}\\
+        1. \texttt{SampleBox(id)} (\texttt{expired})\\
+        2. \texttt{Transport(id)} ($3\text{--}5\,$min)\\
+        3. \texttt{TrackSystem} (FIFO desacoplada)
     };
-    \node[tag] at (14.0, -1.32) {4. Modelo Formal ($M$)};
 
-    \draw[arr] (spec) -- (prem);
-    \draw[arr] (prem) -- (sim);
-    \draw[arr] (sim) -- (nta);
+    \node[hbox, text width=4.1cm] (autb) at (9.55, -0.95) {
+        \textbf{Agentes no Laboratório}\\
+        4. \texttt{RobotController} (\texttt{pick\_up}, EDF)\\
+        5. \texttt{HumanOperator} ($2\text{--}4\,$min)
+    };
+
+    \node[obox, text width=3.2cm] (nta) at (14.40, 0) {
+        \textbf{Modelo Formal ($M$)}\\
+        Rede de 5 Autômatos\\
+        Temporizados + Catálogo\\
+        CLSI ($22\text{--}120\,$min)
+    };
+
+    \coordinate (m1) at ($(spec.east)!0.5!(decomp.west)$);
+    \draw[arr] (spec.east) -- (m1 |- spec.east) -- (m1 |- decomp.north west) -- ([yshift=6pt]decomp.west);
+    \draw[arr] (assump.east) -- (m1 |- assump.east) -- (m1 |- decomp.south west) -- ([yshift=-6pt]decomp.west);
+
+    \coordinate (m2) at ($(decomp.east)!0.5!(auta.west)$);
+    \draw[arr] ([yshift=6pt]decomp.east) -- (m2 |- decomp.east) |- (auta.west);
+    \draw[arr] ([yshift=-6pt]decomp.east) -- (m2 |- decomp.east) |- (autb.west);
+
+    \coordinate (m3) at ($(auta.east)!0.5!(nta.west)$);
+    \draw[arr] (auta.east) -- (m3 |- auta.east) -- (m3 |- nta.west) -- ([yshift=6pt]nta.west);
+    \draw[arr] (autb.east) -- (m3 |- autb.east) -- (m3 |- nta.west) -- ([yshift=-6pt]nta.west);
 \end{tikzpicture}%
 }
-\caption{Fase 1 da abordagem proposta -- \textit{Criação do Modelo Formal}, estruturada em cinco autômatos com estados monitoráveis para o catálogo PSP-UPPAAL \cite{vogel2023}.}
+\caption{Fase 1 da abordagem -- \textit{Criação do Modelo Formal ($M$)}, desacoplando o sistema em cinco autômatos com estados explicitamente monitoráveis e escala temporal clínica CLSI.}
 \label{fig:method_creation}
 \end{figure}

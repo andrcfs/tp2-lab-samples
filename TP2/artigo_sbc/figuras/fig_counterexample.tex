@@ -10,58 +10,58 @@
     ldok/.style={bar, fill=green!18},
     lderr/.style={bar, fill=red!28, draw=red!80!black, very thick}
 ]
-    \def\sc{0.62}
+    \def\sc{0.56}
 
-    \foreach \t in {0,3,6,8,10,13,15,17,19,20,21} {
+    \foreach \t in {0,5,8,10,12,14,16,19,21,22,23} {
         \draw[gray!35, dashed] (\t*\sc, 0.35) -- (\t*\sc, -3.55);
         \node[font=\scriptsize\bfseries] at (\t*\sc, 0.60) {\t};
     }
-    \draw[->, thick] (0, 0.35) -- (22.2*\sc, 0.35) node[right, font=\scriptsize\bfseries] {$t$ (u.t.)};
+    \draw[->, thick] (0, 0.35) -- (24.2*\sc, 0.35) node[right, font=\scriptsize\bfseries] {$t$ (min)};
 
-    \draw[red!80!black, very thick, densely dotted] (20*\sc, 0.42) -- (20*\sc, -3.65);
-    \node[font=\scriptsize\bfseries, text=red!80!black, fill=white, inner sep=1.5pt] at (20*\sc, -3.9) {Limite Crítico BC 102 (\textit{Gasometria STAT}: $\text{lifespan}=20\,$u.t.)};
+    \draw[red!80!black, very thick, densely dotted] (22*\sc, 0.42) -- (22*\sc, -3.65);
+    \node[font=\scriptsize\bfseries, text=red!80!black, fill=white, inner sep=1.5pt] at (22*\sc, -3.9) {Limite Crítico BC 110 (\textit{Gasometria STAT}: $\text{lifespan}=22\,$min)};
 
     % Contraexemplo: ENABLE_SORTING = false
     \node[font=\footnotesize\bfseries, text=red!75!black, anchor=east] at (-0.15, -0.20) {\textbf{Sem Ordenação}};
-    \node[font=\scriptsize, anchor=east] at (-0.15, -0.60) {\texttt{SampleBox(1)} (\texttt{qty=2})};
-    \node[font=\scriptsize, anchor=east] at (-0.15, -1.25) {\texttt{SampleBox(2)} (\texttt{qty=4})};
+    \node[font=\scriptsize, anchor=east] at (-0.15, -0.60) {\texttt{SampleBox(1)} (\texttt{qty=4})};
+    \node[font=\scriptsize, anchor=east] at (-0.15, -1.25) {\texttt{SampleBox(2)} (\texttt{qty=2})};
 
-    \draw[trbar] (0, -0.86) rectangle (3*\sc, -0.34) node[midway] {\texttt{in\_transit}};
-    \draw[prbar] (3*\sc, -0.86) rectangle (6*\sc, -0.34) node[midway, font=\tiny] {Unlock+Scan\\[-1pt]NoSort};
-    \draw[ldok]  (6*\sc, -0.86) rectangle (8*\sc, -0.34) node[midway] {101 (32)};
-    \draw[ldok]  (8*\sc, -0.86) rectangle (10*\sc, -0.34) node[midway] {102 (20)};
+    \draw[trbar] (0, -0.86) rectangle (5*\sc, -0.34) node[midway] {\texttt{in\_transit}};
+    \draw[prbar] (5*\sc, -0.86) rectangle (8*\sc, -0.34) node[midway, font=\tiny] {Unlock+Scan\\[-1pt]NoSort};
+    \draw[ldok]  (8*\sc, -0.86) rectangle (10*\sc, -0.34) node[midway, font=\tiny] {101 (60)};
+    \draw[ldok]  (10*\sc, -0.86) rectangle (12*\sc, -0.34) node[midway, font=\tiny] {102 (60)};
+    \draw[ldok]  (12*\sc, -0.86) rectangle (14*\sc, -0.34) node[midway, font=\tiny] {103 (90)};
+    \draw[ldok]  (14*\sc, -0.86) rectangle (16*\sc, -0.34) node[midway, font=\tiny] {104 (90)};
 
-    \draw[trbar] (0, -1.52) rectangle (3*\sc, -1.00) node[midway] {\texttt{in\_transit}};
-    \draw[wtbar] (3*\sc, -1.52) rectangle (10*\sc, -1.00) node[midway] {Fila em \texttt{TrackSystem} ($7\,$u.t.)};
-    \draw[prbar] (10*\sc, -1.52) rectangle (13*\sc, -1.00) node[midway, font=\tiny] {Unlock+Scan\\[-1pt]NoSort};
-    \draw[ldok]  (13*\sc, -1.52) rectangle (15*\sc, -1.00) node[midway] {109 (36)};
-    \draw[ldok]  (15*\sc, -1.52) rectangle (17*\sc, -1.00) node[midway] {110 (45)};
-    \draw[ldok]  (17*\sc, -1.52) rectangle (19*\sc, -1.00) node[midway] {101 (32)};
-    \draw[lderr] (19*\sc, -1.52) rectangle (21*\sc, -1.00) node[midway, text=red!80!black] {\textbf{102 (20)!}};
-    \node[font=\scriptsize\bfseries, text=red!80!black, anchor=west] at (21.1*\sc, -1.26) {$t=21>20$ (\textbf{Expirada})};
+    \draw[trbar] (0, -1.52) rectangle (5*\sc, -1.00) node[midway] {\texttt{in\_transit}};
+    \draw[wtbar] (5*\sc, -1.52) rectangle (16*\sc, -1.00) node[midway] {Fila FIFO em \texttt{TrackSystem} ($11\,$min)};
+    \draw[prbar] (16*\sc, -1.52) rectangle (19*\sc, -1.00) node[midway, font=\tiny] {Unlock+Scan\\[-1pt]NoSort};
+    \draw[ldok]  (19*\sc, -1.52) rectangle (21*\sc, -1.00) node[midway, font=\tiny] {109 (24)};
+    \draw[lderr] (21*\sc, -1.52) rectangle (23*\sc, -1.00) node[midway, font=\tiny, text=red!80!black] {\textbf{110 (22)!}};
+    \node[font=\scriptsize\bfseries, text=red!80!black, anchor=west] at (23.1*\sc, -1.26) {$t=23>22$ (\texttt{expired})};
 
-    \draw[black!40] (-2.8, -1.85) -- (23.2*\sc, -1.85);
+    \draw[black!40] (-2.9, -1.85) -- (25.2*\sc, -1.85);
 
     % Nominal: ENABLE_SORTING = true
     \node[font=\footnotesize\bfseries, text=green!45!black, anchor=east] at (-0.15, -2.20) {\textbf{Nominal (EDF)}};
-    \node[font=\scriptsize, anchor=east] at (-0.15, -2.55) {\texttt{SampleBox(1)} (\texttt{qty=2})};
-    \node[font=\scriptsize, anchor=east] at (-0.15, -3.20) {\texttt{SampleBox(2)} (\texttt{qty=4})};
+    \node[font=\scriptsize, anchor=east] at (-0.15, -2.55) {\texttt{SampleBox(1)} (\texttt{qty=4})};
+    \node[font=\scriptsize, anchor=east] at (-0.15, -3.20) {\texttt{SampleBox(2)} (\texttt{qty=2})};
 
-    \draw[trbar] (0, -2.81) rectangle (3*\sc, -2.29) node[midway] {\texttt{in\_transit}};
-    \draw[prbar] (3*\sc, -2.81) rectangle (6*\sc, -2.29) node[midway, font=\tiny] {Unlock+Scan\\[-1pt]\textbf{EDF}};
-    \draw[ldok]  (6*\sc, -2.81) rectangle (8*\sc, -2.29) node[midway] {\textbf{102 (20)}};
-    \draw[ldok]  (8*\sc, -2.81) rectangle (10*\sc, -2.29) node[midway] {101 (32)};
+    \draw[trbar] (0, -2.81) rectangle (5*\sc, -2.29) node[midway] {\texttt{in\_transit}};
+    \draw[prbar] (5*\sc, -2.81) rectangle (8*\sc, -2.29) node[midway, font=\tiny] {Unlock+Scan\\[-1pt]\textbf{EDF}};
+    \draw[ldok]  (8*\sc, -2.81) rectangle (10*\sc, -2.29) node[midway, font=\tiny] {101 (60)};
+    \draw[ldok]  (10*\sc, -2.81) rectangle (12*\sc, -2.29) node[midway, font=\tiny] {102 (60)};
+    \draw[ldok]  (12*\sc, -2.81) rectangle (14*\sc, -2.29) node[midway, font=\tiny] {103 (90)};
+    \draw[ldok]  (14*\sc, -2.81) rectangle (16*\sc, -2.29) node[midway, font=\tiny] {104 (90)};
 
-    \draw[trbar] (0, -3.47) rectangle (3*\sc, -2.95) node[midway] {\texttt{in\_transit}};
-    \draw[wtbar] (3*\sc, -3.47) rectangle (10*\sc, -2.95) node[midway] {Fila em \texttt{TrackSystem} ($7\,$u.t.)};
-    \draw[prbar] (10*\sc, -3.47) rectangle (13*\sc, -2.95) node[midway, font=\tiny] {Unlock+Scan\\[-1pt]\textbf{EDF}};
-    \draw[ldok, draw=green!50!black, very thick] (13*\sc, -3.47) rectangle (15*\sc, -2.95) node[midway] {\textbf{102 (20)}};
-    \draw[ldok]  (15*\sc, -3.47) rectangle (17*\sc, -2.95) node[midway] {101 (32)};
-    \draw[ldok]  (17*\sc, -3.47) rectangle (19*\sc, -2.95) node[midway] {109 (36)};
-    \draw[ldok]  (19*\sc, -3.47) rectangle (21*\sc, -2.95) node[midway] {110 (45)};
-    \node[font=\scriptsize\bfseries, text=green!45!black, anchor=west] at (21.1*\sc, -3.21) {$15 \le 20$ (\textbf{100\% Válidas})};
+    \draw[trbar] (0, -3.47) rectangle (5*\sc, -2.95) node[midway] {\texttt{in\_transit}};
+    \draw[wtbar] (5*\sc, -3.47) rectangle (16*\sc, -2.95) node[midway] {Fila FIFO em \texttt{TrackSystem} ($11\,$min)};
+    \draw[prbar] (16*\sc, -3.47) rectangle (19*\sc, -2.95) node[midway, font=\tiny] {Unlock+Scan\\[-1pt]\textbf{EDF}};
+    \draw[ldok, draw=green!50!black, very thick] (19*\sc, -3.47) rectangle (21*\sc, -2.95) node[midway, font=\tiny] {\textbf{110 (22)}};
+    \draw[ldok]  (21*\sc, -3.47) rectangle (23*\sc, -2.95) node[midway, font=\tiny] {109 (24)};
+    \node[font=\scriptsize\bfseries, text=green!45!black, anchor=west] at (23.1*\sc, -3.21) {$21 \le 22;\; 23 \le 24$ (\textbf{Válidas})};
 \end{tikzpicture}%
 }
-\caption{Comparação do traço mínimo de contraexemplo em \texttt{LabSamples\_Counterexample.xml} (\texttt{ENABLE\_SORTING = false}, topo) frente ao modelo nominal \texttt{LabSamples\_Mission.xml} (\texttt{ENABLE\_SORTING = true}, base) para o lote \texttt{seed = 8} (\texttt{[109, 110, 101, 102]}).}
+\caption{Traço mínimo de contraexemplo obtido via \texttt{verifyta -t 1} em \texttt{LabSamples\_Counterexample.xml} (\texttt{ENABLE\_SORTING = false}, topo, onde \texttt{SampleBox(2)} atinge \texttt{expired} em $t=23>22\,$min) em contraste com a preservação no modelo nominal com ordenação EDF (\texttt{LabSamples\_Mission.xml}, base).}
 \label{fig:counterexample}
 \end{figure}

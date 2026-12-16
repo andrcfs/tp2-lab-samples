@@ -1,6 +1,6 @@
 \begin{figure}[htbp]
 \centering
-\resizebox{0.94\textwidth}{!}{%
+\resizebox{0.95\textwidth}{!}{%
 \begin{tikzpicture}[
     >=Stealth,
     loc/.style={circle, draw=black!80, thick, minimum size=0.88cm, fill=gray!6, font=\small\bfseries},
@@ -8,17 +8,22 @@
     urgloc/.style={loc, fill=orange!12},
     edg/.style={->, thick, draw=black!75}
 ]
-    \node[initloc, label={[font=\small\bfseries]left:idle}] (emp) at (0, 0.4) {};
+    \node[initloc, label={[font=\small\bfseries]left:idle}] (emp) at (0, 0.3) {};
     \node[urgloc, label={[font=\small\bfseries]above:collecting\_samples}] (col) at (3.6, 2.7) {U};
     \node[loc, label={[font=\small\bfseries]above:requesting\_delivery}] (req) at (9.8, 2.7) {};
-    \node[urgloc, label={[font=\small\bfseries]above right:box\_at\_station}] (atst) at (9.8, 0.2) {U};
+    \node[urgloc, label={[font=\small\bfseries]above right:box\_at\_station}] (atst) at (9.8, 0.3) {U};
     \node[loc, label={[font=\small\bfseries]below:station\_busy}] (busy) at (9.8, -2.5) {};
 
     \draw[edg] (emp) -- (col)
         node[midway, above left=0pt, align=right] {
             {\color{olive!75!black}\scriptsize\texttt{i:box\_id\_t}}\\
             {\color{green!45!black}\scriptsize\texttt{!box\_in\_pipeline[i]}}\\
-            {\color{blue!65!black}\scriptsize\texttt{collecting\_id:=i}}
+            {\color{blue!65!black}\scriptsize\texttt{collecting\_id:=i, box\_in\_pipeline[i]:=true}}
+        };
+
+    \draw[edg] (emp) -- (atst)
+        node[pos=0.48, above=1pt, align=center] {
+            {\color{olive!75!black}\scriptsize\texttt{i:box\_id\_t}} / {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[i]?}} / {\color{blue!65!black}\scriptsize\texttt{enqueue(i)}}
         };
 
     \draw[edg] ([yshift=4pt]col.east) -- ([yshift=4pt]req.west)
@@ -35,30 +40,29 @@
             {\color{blue!65!black}\scriptsize\texttt{enqueue(i)}}
         };
 
-    \draw[edg] (atst) .. controls (11.2, 1.0) and (12.0, 0.2) .. (atst)
+    \draw[edg] (atst) .. controls (11.2, 1.1) and (12.0, 0.3) .. (atst)
         node[midway, right=2pt, align=left] {
             {\color{olive!75!black}\scriptsize\texttt{i:box\_id\_t}}\\[-2pt]
             {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[i]?}}\\[-2pt]
             {\color{blue!65!black}\scriptsize\texttt{enqueue(i)}}
         };
 
-    \draw[edg] (atst) .. controls (9.2, -0.9) and (9.2, -1.4) .. (busy)
+    \draw[edg] (atst) .. controls (9.2, -0.8) and (9.2, -1.4) .. (busy)
         node[midway, left=2pt] {{\color{cyan!60!blue}\scriptsize\texttt{pick\_up\_box!}}};
 
-    \draw[edg] (atst) .. controls (10.4, -0.9) and (10.4, -1.4) .. (busy)
+    \draw[edg] (atst) .. controls (10.4, -0.8) and (10.4, -1.4) .. (busy)
         node[midway, right=2pt, align=left] {
             {\color{green!45!black}\scriptsize\texttt{human\_present}}\\[-2pt]
             {\color{cyan!60!blue}\scriptsize\texttt{human\_take!}}
         };
 
-    \draw[edg] (busy) .. controls (12.0, -2.5) and (11.2, -3.3) .. (busy)
+    \draw[edg] (busy) .. controls (12.0, -2.0) and (12.0, -3.0) .. (busy)
         node[midway, right=2pt, align=left] {
-            {\color{olive!75!black}\scriptsize\texttt{i:box\_id\_t}}\\[-2pt]
-            {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[i]?}}\\[-2pt]
-            {\color{blue!65!black}\scriptsize\texttt{enqueue(i)}}
+            {\color{olive!75!black}\scriptsize\texttt{i:box\_id\_t}} / {\color{cyan!60!blue}\scriptsize\texttt{arrive\_lab[i]?}} / {\color{blue!65!black}\scriptsize\texttt{enqueue(i)}}\\[-1pt]
+            \textit{ou} {\color{green!45!black}\scriptsize\texttt{!box\_in\_pipeline[i]}} / {\color{cyan!60!blue}\scriptsize\texttt{req\_delivery[i]!}}
         };
 
-    \draw[edg] (busy) .. controls (6.4, -1.5) and (6.4, -0.4) .. (atst)
+    \draw[edg] (busy) .. controls (6.4, -1.5) and (6.4, -0.3) .. (atst)
         node[midway, left=3pt, align=right] {
             {\color{green!45!black}\scriptsize\texttt{q\_size > 1}}\\[-2pt]
             {\color{cyan!60!blue}\scriptsize\texttt{release\_station? / human\_done?}}\\[-2pt]
@@ -71,6 +75,6 @@
     };
 \end{tikzpicture}%
 }
-\caption{Autômato \texttt{TrackSystem} (\texttt{idle} $\to$ \texttt{collecting\_samples} $\to$ \texttt{requesting\_delivery} $\to$ \texttt{box\_at\_station} $\to$ \texttt{station\_busy}): ciclo completo de coleta, solicitação de entrega e recepção com fila FIFO justa.}
+\caption{Autômato \texttt{TrackSystem}: solicitação de entregas desacoplada da ocupação da estação (permitindo novos pedidos clínicos mesmo durante \texttt{station\_busy}, limitados apenas por \texttt{NBOXES}) e fila estritamente FIFO.}
 \label{fig:tracksystem}
 \end{figure}

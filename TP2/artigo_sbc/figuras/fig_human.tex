@@ -11,33 +11,33 @@
     \node[initloc, label={[font=\small\bfseries]left:away}] (away) at (0, 1.4) {};
     \node[loc, label={[font=\small\bfseries]right:present}] (pres) at (9.6, 1.4) {};
     \node[loc, label={[font=\small\bfseries]below:working},
-          label={[inv]right:op\_clk <= 2}] (work) at (9.6, -1.6) {};
+          label={[inv]right:op\_clk <= 4}] (work) at (9.6, -2.3) {};
 
     \draw[edg] (away) .. controls (3.6, 2.0) and (6.0, 2.0) .. (pres)
         node[midway, above=2pt, align=center] {
             {\color{green!45!black}\scriptsize\texttt{can\_toggle\_presence}} / {\color{blue!65!black}\scriptsize\texttt{human\_present:=true, can\_toggle\_presence:=false}}
         };
 
-    \draw[edg] (pres) .. controls (6.0, 0.8) and (3.6, 0.8) .. (away)
-        node[pos=0.60, below=2pt, align=center] {
-            {\color{green!45!black}\scriptsize\texttt{can\_toggle\_presence}}\\[-1pt]
-            {\color{blue!65!black}\scriptsize\texttt{human\_present:=false,}}\\[-1pt]
+    \draw[edg] (pres) .. controls (6.0, 0.9) and (3.6, 0.9) .. (away)
+        node[pos=0.68, below=2pt, align=center] {
+            {\color{green!45!black}\scriptsize\texttt{can\_toggle\_presence}} / {\color{blue!65!black}\scriptsize\texttt{human\_present:=false}}\\[-1pt]
             {\color{blue!65!black}\scriptsize\texttt{can\_toggle\_presence:=false}}
         };
 
-    \draw[edg] (pres) .. controls (10.3, 0.2) and (10.3, -0.4) .. (work)
+    \draw[edg] (pres) .. controls (10.3, 0.0) and (10.3, -1.0) .. (work)
         node[midway, right=3pt, align=left] {
             {\color{cyan!60!blue}\scriptsize\texttt{human\_take?}}\\[-2pt]
             {\color{blue!65!black}\scriptsize\texttt{op\_clk := 0}}
         };
 
-    \draw[edg] (work) .. controls (8.9, -0.4) and (8.9, 0.2) .. (pres)
-        node[midway, left=3pt, align=right] {
-            {\color{green!45!black}\scriptsize\texttt{op\_clk >= 1}}\\[-2pt]
-            {\color{cyan!60!blue}\scriptsize\texttt{human\_done!}}
+    \draw[edg] (work) .. controls (8.9, -1.0) and (8.9, 0.0) .. (pres)
+        node[pos=0.35, left=3pt, align=right] {
+            {\color{green!45!black}\scriptsize\texttt{op\_clk >= 2}}\\[-2pt]
+            {\color{cyan!60!blue}\scriptsize\texttt{human\_done!}}\\[-2pt]
+            {\color{blue!65!black}\scriptsize\texttt{op\_clk := 0}}
         };
 \end{tikzpicture}%
 }
-\caption{Autômato \texttt{HumanOperator} (\texttt{away} $\leftrightarrow$ \texttt{present} $\to$ \texttt{working} $\to$ \texttt{present}): presença não-determinística e atendimento manual com logging integrado.}
+\caption{Autômato \texttt{HumanOperator} (\texttt{away} $\leftrightarrow$ \texttt{present} $\to$ \texttt{working} $\to$ \texttt{present}): presença não-determinística e atendimento manual ($2\text{ a }4\text{ min}$) com registro integrado.}
 \label{fig:human}
 \end{figure}
