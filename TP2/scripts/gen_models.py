@@ -13,36 +13,58 @@ class T:
         self.name, self.param, self.decl = name, param, decl
         self.locs, self.trs, self.init = [], [], None
 
-    def loc(self, name, x, y, inv=None, kind=None):
+    def loc(self, name, x, y, inv=None, kind=None, nx=None, ny=None, ix=None, iy=None):
         lid = f"{self.name}_{name}"
-        self.locs.append((lid, name, x, y, inv, kind))
+        self.locs.append((lid, name, x, y, inv, kind,
+                          x - 24 if nx is None else nx,
+                          y - 34 if ny is None else ny,
+                          x - 24 if ix is None else ix,
+                          y + 18 if iy is None else iy))
         if self.init is None:
             self.init = lid
         return lid
 
-    def tr(self, s, d, select=None, guard=None, sync=None, assign=None):
-        self.trs.append((f"{self.name}_{s}", f"{self.name}_{d}", select, guard, sync, assign))
+    def tr(self, s, d, select=None, guard=None, sync=None, assign=None,
+           nails=None, lx=None, ly=None, dy=18):
+        self.trs.append((f"{self.name}_{s}", f"{self.name}_{d}",
+                         select, guard, sync, assign, nails or [], lx, ly, dy))
 
     def xml(self):
         o = ["\t<template>", f"\t\t<name>{self.name}</name>"]
         if self.param:
             o.append(f"\t\t<parameter>{esc(self.param)}</parameter>")
         o.append(f"\t\t<declaration>{esc(self.decl)}</declaration>")
-        for lid, name, x, y, inv, kind in self.locs:
-            o.append(f'\t\t<location id="{lid}" x="{x}" y="{y}"><name x="{x-20}" y="{y-30}">{name}</name>')
+        loc_xy = {}
+        for lid, name, x, y, inv, kind, nx, ny, ix, iy in self.locs:
+            loc_xy[lid] = (x, y)
+            o.append(f'\t\t<location id="{lid}" x="{x}" y="{y}"><name x="{nx}" y="{ny}">{name}</name>')
             if inv:
-                o.append(f'\t\t\t<label kind="invariant" x="{x-20}" y="{y+15}">{esc(inv)}</label>')
+                o.append(f'\t\t\t<label kind="invariant" x="{ix}" y="{iy}">{esc(inv)}</label>')
             if kind == "u":
                 o.append("\t\t\t<urgent/>")
             if kind == "c":
                 o.append("\t\t\t<committed/>")
             o.append("\t\t</location>")
         o.append(f'\t\t<init ref="{self.init}"/>')
-        for s, d, sel, g, sy, a in self.trs:
+        for s, d, sel, g, sy, a, nails, lx, ly, dy in self.trs:
             o.append(f'\t\t<transition><source ref="{s}"/><target ref="{d}"/>')
-            for kind, val in (("select", sel), ("guard", g), ("synchronisation", sy), ("assignment", a)):
-                if val:
-                    o.append(f'\t\t\t<label kind="{kind}">{esc(val)}</label>')
+            labels = [(k, v) for k, v in (("select", sel), ("guard", g), ("synchronisation", sy), ("assignment", a)) if v]
+            if lx is None or ly is None:
+                if nails:
+                    mx = sum(p[0] for p in nails) // len(nails)
+                    my = sum(p[1] for p in nails) // len(nails)
+                else:
+                    sx, sy_ = loc_xy[s]
+                    dx, dy_ = loc_xy[d]
+                    mx, my = (sx + dx) // 2, (sy_ + dy_) // 2
+                bx = mx - 60 if lx is None else lx
+                by = my - (len(labels) * dy) // 2 if ly is None else ly
+            else:
+                bx, by = lx, ly
+            for idx, (kind, val) in enumerate(labels):
+                o.append(f'\t\t\t<label kind="{kind}" x="{bx}" y="{by + idx * dy}">{esc(val)}</label>')
+            for nx, ny in nails:
+                o.append(f'\t\t\t<nail x="{nx}" y="{ny}"/>')
             o.append("\t\t</transition>")
         o.append("\t</template>")
         return "\n".join(o)
@@ -168,50 +190,62 @@ def build():
     # ---------------- SampleBox ----------------
     # Monitorable states: empty, locked, open, expired
     sb = T("SampleBox", "const box_id_t id", "")
-    sb.loc("empty", 0, 0)
-    sb.loc("LOCKED_ENTER", 150, 0, kind="c")
-    sb.loc("DISPATCH", 300, 0, kind="c")
-    sb.loc("locked", 450, 0)
-    sb.loc("OPEN_ENTER", 450, 150, kind="c")
-    sb.loc("open", 300, 300)
-    sb.loc("expired", 450, 300)
-    sb.loc("EMPTY_ENTER", 0, 150, kind="c")
+    sb.loc("empty", 0, 0, nx=-24, ny=-34)
+    sb.loc("LOCKED_ENTER", 420, 0, kind="c", nx=-48, ny=-34)
+    sb.loc("DISPATCH", 700, 0, kind="c", nx=-34, ny=-34)
+    sb.loc("locked", 980, 0, nx=-24, ny=-34)
+    sb.loc("OPEN_ENTER", 980, 240, kind="c", nx=18, ny=-8)
+    sb.loc("open", 460, 480, nx=-18, ny=-34)
+    sb.loc("expired", 980, 480, nx=-26, ny=-34)
+    sb.loc("EMPTY_ENTER", 0, 240, kind="c", nx=-115, ny=-8)
     sb.tr("empty", "LOCKED_ENTER",
           select="qty : batch_size_t, seed : catalog_idx_t",
           guard="ready_to_dispatch[id]",
-          assign="ready_to_dispatch[id] = false, elapsed_time[id] = 0, draw_box_samples(id, qty, seed)")
-    sb.tr("LOCKED_ENTER", "DISPATCH", sync="obs_locked[id]!")
-    sb.tr("DISPATCH", "locked", sync="dispatch[id]!")
-    sb.tr("locked", "OPEN_ENTER", sync="open_box[id]?")
-    sb.tr("locked", "OPEN_ENTER", guard="active_box == id", sync="human_take?")
-    sb.tr("OPEN_ENTER", "open", sync="obs_open[id]!")
+          assign="ready_to_dispatch[id] = false, elapsed_time[id] = 0, draw_box_samples(id, qty, seed)",
+          lx=20, ly=-95)
+    sb.tr("LOCKED_ENTER", "DISPATCH", sync="obs_locked[id]!", lx=500, ly=14)
+    sb.tr("DISPATCH", "locked", sync="dispatch[id]!", lx=790, ly=14)
+    sb.tr("locked", "OPEN_ENTER", sync="open_box[id]?",
+          nails=[(920, 120)], lx=805, ly=110)
+    sb.tr("locked", "OPEN_ENTER", guard="active_box == id", sync="human_take?",
+          nails=[(1040, 120)], lx=1052, ly=102)
+    sb.tr("OPEN_ENTER", "open", sync="obs_open[id]!", lx=730, ly=350)
     sb.tr("open", "open", guard="elapsed_time[id] <= next_sample_ttl(id)", sync="load_sample[id]?",
-          assign="pop_sample(id)")
+          assign="pop_sample(id)",
+          nails=[(380, 600), (540, 600)], lx=285, ly=610)
     sb.tr("open", "expired", guard="elapsed_time[id] > next_sample_ttl(id)", sync="load_sample[id]?",
-          assign="pop_sample(id)")
-    sb.tr("expired", "expired", sync="load_sample[id]?", assign="pop_sample(id)")
-    sb.tr("open", "EMPTY_ENTER", sync="finish_box[id]?", assign="clear_box_samples(id), elapsed_time[id] = 0")
-    sb.tr("expired", "EMPTY_ENTER", sync="finish_box[id]?", assign="clear_box_samples(id), elapsed_time[id] = 0")
-    sb.tr("open", "EMPTY_ENTER", guard="active_box == id", sync="human_done?", assign="clear_box_samples(id), elapsed_time[id] = 0")
-    sb.tr("EMPTY_ENTER", "empty", sync="obs_empty[id]!")
+          assign="pop_sample(id)", lx=585, ly=492)
+    sb.tr("expired", "expired", sync="load_sample[id]?", assign="pop_sample(id)",
+          nails=[(1070, 560), (940, 580)], lx=1080, ly=540)
+    sb.tr("open", "EMPTY_ENTER", sync="finish_box[id]?", assign="clear_box_samples(id), elapsed_time[id] = 0",
+          nails=[(180, 390)], lx=10, ly=410)
+    sb.tr("expired", "EMPTY_ENTER", sync="finish_box[id]?", assign="clear_box_samples(id), elapsed_time[id] = 0",
+          nails=[(640, 260)], lx=420, ly=235)
+    sb.tr("open", "EMPTY_ENTER", guard="active_box == id", sync="human_done?", assign="clear_box_samples(id), elapsed_time[id] = 0",
+          nails=[(340, 280)], lx=150, ly=285)
+    sb.tr("EMPTY_ENTER", "empty", sync="obs_empty[id]!", lx=16, ly=110)
     ts.append(sb)
 
     # ---------------- Transport ----------------
     # Monitorable states: idle, fetching_samples, in_transit, at_lab
     tp = T("Transport", "const box_id_t id", "")
-    tp.loc("idle", 0, 0)
-    tp.loc("fetching_samples", 120, 0, kind="u")
-    tp.loc("TRANSIT_ENTER", 240, 0, kind="c")
-    tp.loc("in_transit", 360, 0, inv="elapsed_time[id] <= 5")
-    tp.loc("ATLAB_ENTER", 480, 0, kind="c")
-    tp.loc("at_lab", 480, 150)
-    tp.tr("idle", "fetching_samples", sync="req_delivery[id]?", assign="ready_to_dispatch[id] = true")
-    tp.tr("fetching_samples", "TRANSIT_ENTER", sync="dispatch[id]?")
-    tp.tr("TRANSIT_ENTER", "in_transit", sync="obs_transit[id]!")
-    tp.tr("in_transit", "ATLAB_ENTER", guard="elapsed_time[id] >= 3", sync="arrive_lab[id]!")
-    tp.tr("ATLAB_ENTER", "at_lab", sync="obs_atlab[id]!")
-    tp.tr("at_lab", "idle", sync="finish_box[id]?")
-    tp.tr("at_lab", "idle", guard="active_box == id", sync="human_done?")
+    tp.loc("idle", 0, 0, nx=-18, ny=-34)
+    tp.loc("fetching_samples", 280, 0, kind="u", nx=-58, ny=-34)
+    tp.loc("TRANSIT_ENTER", 540, 0, kind="c", nx=-52, ny=-34)
+    tp.loc("in_transit", 800, 0, inv="elapsed_time[id] <= 5", nx=-36, ny=-34, ix=-68, iy=18)
+    tp.loc("ATLAB_ENTER", 1080, 0, kind="c", nx=-44, ny=-34)
+    tp.loc("at_lab", 1080, 220, nx=18, ny=-8)
+    tp.tr("idle", "fetching_samples", sync="req_delivery[id]?", assign="ready_to_dispatch[id] = true",
+          lx=38, ly=-48)
+    tp.tr("fetching_samples", "TRANSIT_ENTER", sync="dispatch[id]?", lx=355, ly=-28)
+    tp.tr("TRANSIT_ENTER", "in_transit", sync="obs_transit[id]!", lx=610, ly=-28)
+    tp.tr("in_transit", "ATLAB_ENTER", guard="elapsed_time[id] >= 3", sync="arrive_lab[id]!",
+          lx=865, ly=-48)
+    tp.tr("ATLAB_ENTER", "at_lab", sync="obs_atlab[id]!", lx=1096, ly=100)
+    tp.tr("at_lab", "idle", sync="finish_box[id]?",
+          nails=[(940, 220), (140, 220)], lx=470, ly=195)
+    tp.tr("at_lab", "idle", guard="active_box == id", sync="human_done?",
+          nails=[(940, 300), (140, 300)], lx=460, ly=308)
     ts.append(tp)
 
     # ---------------- TrackSystem ----------------
@@ -249,131 +283,169 @@ void dequeue() {
     can_toggle_presence = true;
 }"""
     tk = T("TrackSystem", None, tsd)
-    tk.loc("idle", 0, 0)
-    tk.loc("collecting_samples", 120, -120, kind="u")
-    tk.loc("requesting_delivery", 240, -120)
-    tk.loc("BAS_ENTER", 150, 0, kind="c")
-    tk.loc("box_at_station", 300, 0, kind="u")
-    tk.loc("BUSY_ROBOT", 200, 150, kind="c")
-    tk.loc("BUSY_HUMAN", 400, 150, kind="c")
-    tk.loc("station_busy", 300, 300)
+    tk.loc("idle", 0, 0, nx=-38, ny=-10)
+    tk.loc("collecting_samples", 260, -240, kind="u", nx=-68, ny=-34)
+    tk.loc("requesting_delivery", 760, -240, nx=-68, ny=-34)
+    tk.loc("BAS_ENTER", 360, 0, kind="c", nx=-36, ny=-34)
+    tk.loc("box_at_station", 760, 0, kind="u", nx=-52, ny=-34)
+    tk.loc("BUSY_ROBOT", 560, 210, kind="c", nx=-105, ny=-8)
+    tk.loc("BUSY_HUMAN", 960, 210, kind="c", nx=18, ny=-8)
+    tk.loc("station_busy", 760, 420, nx=-46, ny=-34)
     tk.tr("idle", "collecting_samples", select="i : box_id_t", guard="!box_in_pipeline[i]",
-          assign="collecting_id = i, box_in_pipeline[i] = true")
-    tk.tr("idle", "BAS_ENTER", select="i : box_id_t", sync="arrive_lab[i]?", assign="enqueue(i)")
-    tk.tr("collecting_samples", "requesting_delivery", sync="req_delivery[collecting_id]!", assign="collecting_id = 1")
+          assign="collecting_id = i, box_in_pipeline[i] = true",
+          lx=-130, ly=-180)
+    tk.tr("idle", "BAS_ENTER", select="i : box_id_t", sync="arrive_lab[i]?", assign="enqueue(i)",
+          lx=90, ly=-58)
+    tk.tr("collecting_samples", "requesting_delivery", sync="req_delivery[collecting_id]!", assign="collecting_id = 1",
+          nails=[(510, -270)], lx=410, ly=-315)
     tk.tr("requesting_delivery", "collecting_samples", select="i : box_id_t", guard="!box_in_pipeline[i]",
-          assign="collecting_id = i, box_in_pipeline[i] = true")
-    tk.tr("requesting_delivery", "BAS_ENTER", select="i : box_id_t", sync="arrive_lab[i]?", assign="enqueue(i)")
-    tk.tr("BAS_ENTER", "box_at_station", sync="obs_bas[active_box]!")
-    tk.tr("box_at_station", "box_at_station", select="i : box_id_t", sync="arrive_lab[i]?", assign="enqueue(i)")
-    tk.tr("box_at_station", "BUSY_ROBOT", sync="obs_busy[active_box]!")
-    tk.tr("box_at_station", "BUSY_HUMAN", guard="human_present", sync="obs_busy[active_box]!")
-    tk.tr("BUSY_ROBOT", "station_busy", sync="pick_up_box!", assign="mark_served(active_box)")
-    tk.tr("BUSY_HUMAN", "station_busy", sync="human_take!", assign="mark_served(active_box)")
+          assign="collecting_id = i, box_in_pipeline[i] = true",
+          nails=[(510, -190)], lx=370, ly=-175)
+    tk.tr("requesting_delivery", "BAS_ENTER", select="i : box_id_t", sync="arrive_lab[i]?", assign="enqueue(i)",
+          lx=430, ly=-115)
+    tk.tr("BAS_ENTER", "box_at_station", sync="obs_bas[active_box]!", lx=495, ly=-28)
+    tk.tr("box_at_station", "box_at_station", select="i : box_id_t", sync="arrive_lab[i]?", assign="enqueue(i)",
+          nails=[(940, -60), (940, 50)], lx=955, ly=-35)
+    tk.tr("box_at_station", "BUSY_ROBOT", sync="obs_busy[active_box]!", lx=530, ly=85)
+    tk.tr("box_at_station", "BUSY_HUMAN", guard="human_present", sync="obs_busy[active_box]!", lx=880, ly=85)
+    tk.tr("BUSY_ROBOT", "station_busy", sync="pick_up_box!", assign="mark_served(active_box)",
+          lx=465, ly=305)
+    tk.tr("BUSY_HUMAN", "station_busy", sync="human_take!", assign="mark_served(active_box)",
+          lx=890, ly=305)
     # Independent clinical-floor requests while station is busy (decoupled arrival stream)
     tk.tr("station_busy", "station_busy", select="i : box_id_t", guard="!box_in_pipeline[i]",
-          sync="req_delivery[i]!", assign="box_in_pipeline[i] = true")
-    tk.tr("station_busy", "station_busy", select="i : box_id_t", sync="arrive_lab[i]?", assign="enqueue(i)")
-    tk.tr("station_busy", "idle", guard="q_size == 1", sync="release_station?", assign="dequeue()")
-    tk.tr("station_busy", "idle", guard="q_size == 1", sync="human_done?", assign="dequeue()")
-    tk.tr("station_busy", "BAS_ENTER", guard="q_size > 1", sync="release_station?", assign="dequeue()")
-    tk.tr("station_busy", "BAS_ENTER", guard="q_size > 1", sync="human_done?", assign="dequeue()")
+          sync="req_delivery[i]!", assign="box_in_pipeline[i] = true",
+          nails=[(980, 380), (980, 460)], lx=995, ly=385)
+    tk.tr("station_busy", "station_busy", select="i : box_id_t", sync="arrive_lab[i]?", assign="enqueue(i)",
+          nails=[(680, 560), (840, 560)], lx=705, ly=568)
+    tk.tr("station_busy", "idle", guard="q_size == 1", sync="release_station?", assign="dequeue()",
+          nails=[(0, 420)], lx=190, ly=370)
+    tk.tr("station_busy", "idle", guard="q_size == 1", sync="human_done?", assign="dequeue()",
+          nails=[(640, 500), (-70, 500), (-70, 0)], lx=190, ly=508)
+    tk.tr("station_busy", "BAS_ENTER", guard="q_size > 1", sync="release_station?", assign="dequeue()",
+          nails=[(360, 290)], lx=230, ly=215)
+    tk.tr("station_busy", "BAS_ENTER", guard="q_size > 1", sync="human_done?", assign="dequeue()",
+          nails=[(200, 290)], lx=55, ly=145)
     ts.append(tk)
 
     # ---------------- RobotController ----------------
     rc = T("RobotController", None, "")
-    rc.loc("idle", 0, 0)
-    rc.loc("PICKUP_ENTER", 120, 0, kind="c")
-    rc.loc("pick_up", 240, 0, kind="u")
-    rc.loc("UNLOCK_ENTER", 360, 0, kind="c")
-    rc.loc("unlockingAndLogging", 480, 0, inv="op_clk <= 1")
-    rc.loc("scanning_barcodes", 600, 150, inv="op_clk <= 1")
-    rc.loc("sorting_by_lifetime", 480, 300, inv="op_clk <= 1")
-    rc.loc("loading_into_analyzer", 240, 300, inv="op_clk <= 2")
-    rc.loc("COMPLETE_ENTER", 120, 300, kind="c")
-    rc.loc("mission_complete", 0, 150, kind="c")
-    rc.tr("idle", "PICKUP_ENTER", sync="pick_up_box?")
-    rc.tr("PICKUP_ENTER", "pick_up", sync="obs_rc[0]!")
-    rc.tr("pick_up", "UNLOCK_ENTER", sync="open_box[active_box]!", assign="op_clk = 0")
-    rc.tr("UNLOCK_ENTER", "unlockingAndLogging", sync="obs_rc[1]!")
-    rc.tr("unlockingAndLogging", "scanning_barcodes", guard="op_clk >= 1", sync="obs_rc[2]!", assign="op_clk = 0")
+    rc.loc("idle", 0, 0, nx=-18, ny=-34)
+    rc.loc("PICKUP_ENTER", 240, 0, kind="c", nx=-48, ny=-34)
+    rc.loc("pick_up", 480, 0, kind="u", nx=-28, ny=-34)
+    rc.loc("UNLOCK_ENTER", 740, 0, kind="c", nx=-48, ny=-34)
+    rc.loc("unlockingAndLogging", 1040, 0, inv="op_clk <= 1", nx=-70, ny=-34, ix=-40, iy=18)
+    rc.loc("scanning_barcodes", 1040, 220, inv="op_clk <= 1", nx=18, ny=-18, ix=18, iy=8)
+    rc.loc("sorting_by_lifetime", 1040, 440, inv="op_clk <= 1", nx=-68, ny=18, ix=-40, iy=38)
+    rc.loc("loading_into_analyzer", 560, 440, inv="op_clk <= 2", nx=-74, ny=-34, ix=-40, iy=18)
+    rc.loc("COMPLETE_ENTER", 240, 440, kind="c", nx=-56, ny=-34)
+    rc.loc("mission_complete", 0, 220, kind="c", nx=-130, ny=-8)
+    rc.tr("idle", "PICKUP_ENTER", sync="pick_up_box?", lx=65, ly=-28)
+    rc.tr("PICKUP_ENTER", "pick_up", sync="obs_rc[0]!", lx=320, ly=-28)
+    rc.tr("pick_up", "UNLOCK_ENTER", sync="open_box[active_box]!", assign="op_clk = 0", lx=535, ly=-44)
+    rc.tr("UNLOCK_ENTER", "unlockingAndLogging", sync="obs_rc[1]!", lx=850, ly=-28)
+    rc.tr("unlockingAndLogging", "scanning_barcodes", guard="op_clk >= 1", sync="obs_rc[2]!", assign="op_clk = 0",
+          lx=1058, ly=85)
     rc.tr("scanning_barcodes", "sorting_by_lifetime", guard="op_clk >= 1", sync="obs_rc[3]!",
-          assign="sort_active_box(), op_clk = 0")
-    rc.tr("sorting_by_lifetime", "loading_into_analyzer", guard="op_clk >= 1", sync="obs_rc[4]!", assign="op_clk = 0")
+          assign="sort_active_box(), op_clk = 0", lx=1058, ly=305)
+    rc.tr("sorting_by_lifetime", "loading_into_analyzer", guard="op_clk >= 1", sync="obs_rc[4]!", assign="op_clk = 0",
+          lx=745, ly=452)
     rc.tr("loading_into_analyzer", "loading_into_analyzer", guard="box_rem_qty[active_box] > 0 && op_clk >= 1",
-          sync="load_sample[active_box]!", assign="op_clk = 0")
+          sync="load_sample[active_box]!", assign="op_clk = 0",
+          nails=[(480, 560), (640, 560)], lx=410, ly=568)
     rc.tr("loading_into_analyzer", "COMPLETE_ENTER", guard="box_rem_qty[active_box] == 0",
-          sync="finish_box[active_box]!")
-    rc.tr("COMPLETE_ENTER", "mission_complete", sync="obs_rc[5]!")
-    rc.tr("mission_complete", "idle", sync="release_station!")
+          sync="finish_box[active_box]!", lx=295, ly=452)
+    rc.tr("COMPLETE_ENTER", "mission_complete", sync="obs_rc[5]!", lx=25, ly=330)
+    rc.tr("mission_complete", "idle", sync="release_station!", lx=-125, ly=100)
     ts.append(rc)
 
     # ---------------- HumanOperator ----------------
     ho = T("HumanOperator", None, "")
-    ho.loc("away", 0, 0)
-    ho.loc("present", 300, 0)
-    ho.loc("working", 300, 200, inv="op_clk <= 4")
-    ho.tr("away", "present", guard="can_toggle_presence", assign="human_present = true, can_toggle_presence = false")
-    ho.tr("present", "away", guard="can_toggle_presence", assign="human_present = false, can_toggle_presence = false")
-    ho.tr("present", "working", sync="human_take?", assign="op_clk = 0")
-    ho.tr("working", "present", guard="op_clk >= 2", sync="human_done!", assign="op_clk = 0")
+    ho.loc("away", 0, 0, nx=-18, ny=-34)
+    ho.loc("present", 520, 0, nx=-26, ny=-34)
+    ho.loc("working", 520, 280, inv="op_clk <= 4", nx=-28, ny=18, ix=-40, iy=38)
+    ho.tr("away", "present", guard="can_toggle_presence", assign="human_present = true, can_toggle_presence = false",
+          nails=[(260, -80)], lx=90, ly=-125)
+    ho.tr("present", "away", guard="can_toggle_presence", assign="human_present = false, can_toggle_presence = false",
+          nails=[(260, 80)], lx=90, ly=88)
+    ho.tr("present", "working", sync="human_take?", assign="op_clk = 0",
+          nails=[(610, 140)], lx=622, ly=120)
+    ho.tr("working", "present", guard="op_clk >= 2", sync="human_done!", assign="op_clk = 0",
+          nails=[(430, 140)], lx=300, ly=115)
     ts.append(ho)
 
     # ---------------- Observer REQ-01a (Time-constrained Response Globally) ----------------
     o1 = T("Obs_REQ01", "const box_id_t id", "clock c;")
-    o1.loc("INIT", 0, 0)
-    o1.loc("WAITING", 200, 0, inv="c <= T_LIFESPAN + 1")
-    o1.loc("CHECK", 200, 150, kind="c")
-    o1.loc("ERROR", 400, 0)
-    o1.tr("INIT", "WAITING", sync="obs_locked[id]?", assign="c = 0")
-    o1.tr("WAITING", "CHECK", sync="obs_empty[id]?")
-    o1.tr("CHECK", "INIT", guard="c <= T_LIFESPAN", assign="c = 0")
-    o1.tr("CHECK", "ERROR", guard="c > T_LIFESPAN")
-    o1.tr("WAITING", "ERROR", guard="c > T_LIFESPAN")
+    o1.loc("INIT", 0, 0, nx=-18, ny=-34)
+    o1.loc("WAITING", 340, 0, inv="c <= T_LIFESPAN + 1", nx=-28, ny=-34, ix=-68, iy=18)
+    o1.loc("CHECK", 340, 220, kind="c", nx=18, ny=-8)
+    o1.loc("ERROR", 700, 0, nx=-22, ny=-34)
+    o1.tr("INIT", "WAITING", sync="obs_locked[id]?", assign="c = 0", lx=115, ly=-44)
+    o1.tr("WAITING", "CHECK", sync="obs_empty[id]?", lx=356, ly=100)
+    o1.tr("CHECK", "INIT", guard="c <= T_LIFESPAN", assign="c = 0",
+          nails=[(140, 220)], lx=65, ly=175)
+    o1.tr("CHECK", "ERROR", guard="c > T_LIFESPAN",
+          nails=[(560, 220)], lx=510, ly=175)
+    o1.tr("WAITING", "ERROR", guard="c > T_LIFESPAN", lx=470, ly=-28)
     ts.append(o1)
 
     # ---------------- Observer REQ-03 (Universality Between) ----------------
     o3 = T("Obs_REQ03", "const box_id_t id", "bool p = false; // SampleBox(id).locked vale")
-    o3.loc("OUT_SCOPE", 0, 0)
-    o3.loc("IN_SCOPE", 250, 0)
-    o3.loc("ERROR", 500, 0)
-    o3.tr("OUT_SCOPE", "OUT_SCOPE", sync="obs_locked[id]?", assign="p = true")
-    o3.tr("OUT_SCOPE", "OUT_SCOPE", sync="obs_open[id]?", assign="p = false")
-    o3.tr("OUT_SCOPE", "IN_SCOPE", guard="p", sync="obs_transit[id]?")
-    o3.tr("OUT_SCOPE", "ERROR", guard="!p", sync="obs_transit[id]?")
-    o3.tr("IN_SCOPE", "IN_SCOPE", sync="obs_locked[id]?", assign="p = true")
-    o3.tr("IN_SCOPE", "ERROR", sync="obs_open[id]?")
-    o3.tr("IN_SCOPE", "OUT_SCOPE", sync="obs_atlab[id]?")
+    o3.loc("OUT_SCOPE", 0, 0, nx=-38, ny=-34)
+    o3.loc("IN_SCOPE", 420, 0, nx=-34, ny=-34)
+    o3.loc("ERROR", 820, 0, nx=-22, ny=-34)
+    o3.tr("OUT_SCOPE", "OUT_SCOPE", sync="obs_locked[id]?", assign="p = true",
+          nails=[(-90, -100), (60, -100)], lx=-65, ly=-145)
+    o3.tr("OUT_SCOPE", "OUT_SCOPE", sync="obs_open[id]?", assign="p = false",
+          nails=[(-90, 100), (60, 100)], lx=-65, ly=110)
+    o3.tr("OUT_SCOPE", "IN_SCOPE", guard="p", sync="obs_transit[id]?",
+          nails=[(210, -45)], lx=155, ly=-90)
+    o3.tr("OUT_SCOPE", "ERROR", guard="!p", sync="obs_transit[id]?",
+          nails=[(410, -160)], lx=350, ly=-205)
+    o3.tr("IN_SCOPE", "IN_SCOPE", sync="obs_locked[id]?", assign="p = true",
+          nails=[(360, 100), (480, 100)], lx=365, ly=110)
+    o3.tr("IN_SCOPE", "ERROR", sync="obs_open[id]?", lx=575, ly=-28)
+    o3.tr("IN_SCOPE", "OUT_SCOPE", sync="obs_atlab[id]?",
+          nails=[(210, 45)], lx=155, ly=55)
     ts.append(o3)
 
     # ---------------- Observer REQ-04 (Response Chain 1-N Globally, parameterized by box_id_t) ----------------
     o4 = T("Obs_REQ04", "const box_id_t id", "")
-    o4.loc("INIT", 0, 0)
-    o4.loc("WAIT_BUSY", 200, 0)
-    o4.loc("WAIT_OPEN", 400, 0)
-    o4.loc("ERROR", 200, 150)
-    o4.tr("INIT", "WAIT_BUSY", sync="obs_bas[id]?")
-    o4.tr("INIT", "ERROR", sync="obs_open[id]?")
-    o4.tr("WAIT_BUSY", "WAIT_OPEN", sync="obs_busy[id]?")
-    o4.tr("WAIT_BUSY", "ERROR", sync="obs_open[id]?")
-    o4.tr("WAIT_OPEN", "INIT", sync="obs_open[id]?")
+    o4.loc("INIT", 0, 0, nx=-18, ny=-34)
+    o4.loc("WAIT_BUSY", 320, 0, nx=-38, ny=-34)
+    o4.loc("WAIT_OPEN", 640, 0, nx=-38, ny=-34)
+    o4.loc("ERROR", 320, 240, nx=-22, ny=18)
+    o4.tr("INIT", "WAIT_BUSY", sync="obs_bas[id]?", lx=115, ly=-28)
+    o4.tr("INIT", "ERROR", sync="obs_open[id]?", lx=55, ly=130)
+    o4.tr("WAIT_BUSY", "WAIT_OPEN", sync="obs_busy[id]?", lx=435, ly=-28)
+    o4.tr("WAIT_BUSY", "ERROR", sync="obs_open[id]?", lx=336, ly=110)
+    o4.tr("WAIT_OPEN", "INIT", sync="obs_open[id]?",
+          nails=[(320, -120)], lx=275, ly=-148)
     ts.append(o4)
 
     # ---------------- Observer REQ-05 (Response Chain 1-N Globally) ----------------
     o5 = T("Obs_REQ05", None, "int[0, 6] k = 0; // proximo elo esperado da cadeia")
-    o5.loc("INIT", 0, 0)
-    o5.loc("ACTIVE", 250, 0)
-    o5.loc("ERROR", 500, 0)
-    o5.tr("INIT", "ACTIVE", sync="obs_rc[0]?", assign="k = 1")
+    o5.loc("INIT", 0, 0, nx=-18, ny=-34)
+    o5.loc("ACTIVE", 460, 0, nx=-24, ny=-34)
+    o5.loc("ERROR", 920, 0, nx=-22, ny=-34)
+    o5.tr("INIT", "ACTIVE", sync="obs_rc[0]?", assign="k = 1",
+          nails=[(230, -40)], lx=180, ly=-85)
     for j in range(1, 6):
-        o5.tr("INIT", "ERROR", sync=f"obs_rc[{j}]?")
+        ny = -260 + (j - 1) * 55
+        o5.tr("INIT", "ERROR", sync=f"obs_rc[{j}]?",
+              nails=[(460, ny)], lx=425, ly=ny - 24)
     for j in range(1, 6):
         if j < 5:
-            o5.tr("ACTIVE", "ACTIVE", guard=f"k == {j}", sync=f"obs_rc[{j}]?", assign=f"k = {j+1}")
+            ny = 120 + (j - 1) * 65
+            o5.tr("ACTIVE", "ACTIVE", guard=f"k == {j}", sync=f"obs_rc[{j}]?", assign=f"k = {j+1}",
+                  nails=[(390, ny), (530, ny)], lx=395, ly=ny + 6, dy=15)
         else:
-            o5.tr("ACTIVE", "INIT", guard=f"k == {j}", sync=f"obs_rc[{j}]?", assign="k = 0")
+            o5.tr("ACTIVE", "INIT", guard=f"k == {j}", sync=f"obs_rc[{j}]?", assign="k = 0",
+                  nails=[(230, 50)], lx=175, ly=58)
     for j in range(0, 6):
-        o5.tr("ACTIVE", "ERROR", guard=f"k != {j}", sync=f"obs_rc[{j}]?")
+        ny = -220 + j * 75
+        o5.tr("ACTIVE", "ERROR", guard=f"k != {j}", sync=f"obs_rc[{j}]?",
+              nails=[(690, ny)], lx=650, ly=ny - 22, dy=15)
     ts.append(o5)
     return ts
 

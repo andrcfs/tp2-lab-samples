@@ -117,123 +117,136 @@ void pop_sample(box_id_t id) {
 		<name>SampleBox</name>
 		<parameter>const box_id_t id</parameter>
 		<declaration></declaration>
-		<location id="SampleBox_empty" x="0" y="0"><name x="-20" y="-30">empty</name>
+		<location id="SampleBox_empty" x="0" y="0"><name x="-24" y="-34">empty</name>
 		</location>
-		<location id="SampleBox_LOCKED_ENTER" x="150" y="0"><name x="130" y="-30">LOCKED_ENTER</name>
+		<location id="SampleBox_LOCKED_ENTER" x="420" y="0"><name x="-48" y="-34">LOCKED_ENTER</name>
 			<committed/>
 		</location>
-		<location id="SampleBox_DISPATCH" x="300" y="0"><name x="280" y="-30">DISPATCH</name>
+		<location id="SampleBox_DISPATCH" x="700" y="0"><name x="-34" y="-34">DISPATCH</name>
 			<committed/>
 		</location>
-		<location id="SampleBox_locked" x="450" y="0"><name x="430" y="-30">locked</name>
+		<location id="SampleBox_locked" x="980" y="0"><name x="-24" y="-34">locked</name>
 		</location>
-		<location id="SampleBox_OPEN_ENTER" x="450" y="150"><name x="430" y="120">OPEN_ENTER</name>
+		<location id="SampleBox_OPEN_ENTER" x="980" y="240"><name x="18" y="-8">OPEN_ENTER</name>
 			<committed/>
 		</location>
-		<location id="SampleBox_open" x="300" y="300"><name x="280" y="270">open</name>
+		<location id="SampleBox_open" x="460" y="480"><name x="-18" y="-34">open</name>
 		</location>
-		<location id="SampleBox_expired" x="450" y="300"><name x="430" y="270">expired</name>
+		<location id="SampleBox_expired" x="980" y="480"><name x="-26" y="-34">expired</name>
 		</location>
-		<location id="SampleBox_EMPTY_ENTER" x="0" y="150"><name x="-20" y="120">EMPTY_ENTER</name>
+		<location id="SampleBox_EMPTY_ENTER" x="0" y="240"><name x="-115" y="-8">EMPTY_ENTER</name>
 			<committed/>
 		</location>
 		<init ref="SampleBox_empty"/>
 		<transition><source ref="SampleBox_empty"/><target ref="SampleBox_LOCKED_ENTER"/>
-			<label kind="select">qty : batch_size_t, seed : catalog_idx_t</label>
-			<label kind="guard">ready_to_dispatch[id]</label>
-			<label kind="assignment">ready_to_dispatch[id] = false, elapsed_time[id] = 0, draw_box_samples(id, qty, seed)</label>
+			<label kind="select" x="20" y="-95">qty : batch_size_t, seed : catalog_idx_t</label>
+			<label kind="guard" x="20" y="-77">ready_to_dispatch[id]</label>
+			<label kind="assignment" x="20" y="-59">ready_to_dispatch[id] = false, elapsed_time[id] = 0, draw_box_samples(id, qty, seed)</label>
 		</transition>
 		<transition><source ref="SampleBox_LOCKED_ENTER"/><target ref="SampleBox_DISPATCH"/>
-			<label kind="synchronisation">obs_locked[id]!</label>
+			<label kind="synchronisation" x="500" y="14">obs_locked[id]!</label>
 		</transition>
 		<transition><source ref="SampleBox_DISPATCH"/><target ref="SampleBox_locked"/>
-			<label kind="synchronisation">dispatch[id]!</label>
+			<label kind="synchronisation" x="790" y="14">dispatch[id]!</label>
 		</transition>
 		<transition><source ref="SampleBox_locked"/><target ref="SampleBox_OPEN_ENTER"/>
-			<label kind="synchronisation">open_box[id]?</label>
+			<label kind="synchronisation" x="805" y="110">open_box[id]?</label>
+			<nail x="920" y="120"/>
 		</transition>
 		<transition><source ref="SampleBox_locked"/><target ref="SampleBox_OPEN_ENTER"/>
-			<label kind="guard">active_box == id</label>
-			<label kind="synchronisation">human_take?</label>
+			<label kind="guard" x="1052" y="102">active_box == id</label>
+			<label kind="synchronisation" x="1052" y="120">human_take?</label>
+			<nail x="1040" y="120"/>
 		</transition>
 		<transition><source ref="SampleBox_OPEN_ENTER"/><target ref="SampleBox_open"/>
-			<label kind="synchronisation">obs_open[id]!</label>
+			<label kind="synchronisation" x="730" y="350">obs_open[id]!</label>
 		</transition>
 		<transition><source ref="SampleBox_open"/><target ref="SampleBox_open"/>
-			<label kind="guard">elapsed_time[id] &lt;= next_sample_ttl(id)</label>
-			<label kind="synchronisation">load_sample[id]?</label>
-			<label kind="assignment">pop_sample(id)</label>
+			<label kind="guard" x="285" y="610">elapsed_time[id] &lt;= next_sample_ttl(id)</label>
+			<label kind="synchronisation" x="285" y="628">load_sample[id]?</label>
+			<label kind="assignment" x="285" y="646">pop_sample(id)</label>
+			<nail x="380" y="600"/>
+			<nail x="540" y="600"/>
 		</transition>
 		<transition><source ref="SampleBox_open"/><target ref="SampleBox_expired"/>
-			<label kind="guard">elapsed_time[id] &gt; next_sample_ttl(id)</label>
-			<label kind="synchronisation">load_sample[id]?</label>
-			<label kind="assignment">pop_sample(id)</label>
+			<label kind="guard" x="585" y="492">elapsed_time[id] &gt; next_sample_ttl(id)</label>
+			<label kind="synchronisation" x="585" y="510">load_sample[id]?</label>
+			<label kind="assignment" x="585" y="528">pop_sample(id)</label>
 		</transition>
 		<transition><source ref="SampleBox_expired"/><target ref="SampleBox_expired"/>
-			<label kind="synchronisation">load_sample[id]?</label>
-			<label kind="assignment">pop_sample(id)</label>
+			<label kind="synchronisation" x="1080" y="540">load_sample[id]?</label>
+			<label kind="assignment" x="1080" y="558">pop_sample(id)</label>
+			<nail x="1070" y="560"/>
+			<nail x="940" y="580"/>
 		</transition>
 		<transition><source ref="SampleBox_open"/><target ref="SampleBox_EMPTY_ENTER"/>
-			<label kind="synchronisation">finish_box[id]?</label>
-			<label kind="assignment">clear_box_samples(id), elapsed_time[id] = 0</label>
+			<label kind="synchronisation" x="10" y="410">finish_box[id]?</label>
+			<label kind="assignment" x="10" y="428">clear_box_samples(id), elapsed_time[id] = 0</label>
+			<nail x="180" y="390"/>
 		</transition>
 		<transition><source ref="SampleBox_expired"/><target ref="SampleBox_EMPTY_ENTER"/>
-			<label kind="synchronisation">finish_box[id]?</label>
-			<label kind="assignment">clear_box_samples(id), elapsed_time[id] = 0</label>
+			<label kind="synchronisation" x="420" y="235">finish_box[id]?</label>
+			<label kind="assignment" x="420" y="253">clear_box_samples(id), elapsed_time[id] = 0</label>
+			<nail x="640" y="260"/>
 		</transition>
 		<transition><source ref="SampleBox_open"/><target ref="SampleBox_EMPTY_ENTER"/>
-			<label kind="guard">active_box == id</label>
-			<label kind="synchronisation">human_done?</label>
-			<label kind="assignment">clear_box_samples(id), elapsed_time[id] = 0</label>
+			<label kind="guard" x="150" y="285">active_box == id</label>
+			<label kind="synchronisation" x="150" y="303">human_done?</label>
+			<label kind="assignment" x="150" y="321">clear_box_samples(id), elapsed_time[id] = 0</label>
+			<nail x="340" y="280"/>
 		</transition>
 		<transition><source ref="SampleBox_EMPTY_ENTER"/><target ref="SampleBox_empty"/>
-			<label kind="synchronisation">obs_empty[id]!</label>
+			<label kind="synchronisation" x="16" y="110">obs_empty[id]!</label>
 		</transition>
 	</template>
 	<template>
 		<name>Transport</name>
 		<parameter>const box_id_t id</parameter>
 		<declaration></declaration>
-		<location id="Transport_idle" x="0" y="0"><name x="-20" y="-30">idle</name>
+		<location id="Transport_idle" x="0" y="0"><name x="-18" y="-34">idle</name>
 		</location>
-		<location id="Transport_fetching_samples" x="120" y="0"><name x="100" y="-30">fetching_samples</name>
+		<location id="Transport_fetching_samples" x="280" y="0"><name x="-58" y="-34">fetching_samples</name>
 			<urgent/>
 		</location>
-		<location id="Transport_TRANSIT_ENTER" x="240" y="0"><name x="220" y="-30">TRANSIT_ENTER</name>
+		<location id="Transport_TRANSIT_ENTER" x="540" y="0"><name x="-52" y="-34">TRANSIT_ENTER</name>
 			<committed/>
 		</location>
-		<location id="Transport_in_transit" x="360" y="0"><name x="340" y="-30">in_transit</name>
-			<label kind="invariant" x="340" y="15">elapsed_time[id] &lt;= 5</label>
+		<location id="Transport_in_transit" x="800" y="0"><name x="-36" y="-34">in_transit</name>
+			<label kind="invariant" x="-68" y="18">elapsed_time[id] &lt;= 5</label>
 		</location>
-		<location id="Transport_ATLAB_ENTER" x="480" y="0"><name x="460" y="-30">ATLAB_ENTER</name>
+		<location id="Transport_ATLAB_ENTER" x="1080" y="0"><name x="-44" y="-34">ATLAB_ENTER</name>
 			<committed/>
 		</location>
-		<location id="Transport_at_lab" x="480" y="150"><name x="460" y="120">at_lab</name>
+		<location id="Transport_at_lab" x="1080" y="220"><name x="18" y="-8">at_lab</name>
 		</location>
 		<init ref="Transport_idle"/>
 		<transition><source ref="Transport_idle"/><target ref="Transport_fetching_samples"/>
-			<label kind="synchronisation">req_delivery[id]?</label>
-			<label kind="assignment">ready_to_dispatch[id] = true</label>
+			<label kind="synchronisation" x="38" y="-48">req_delivery[id]?</label>
+			<label kind="assignment" x="38" y="-30">ready_to_dispatch[id] = true</label>
 		</transition>
 		<transition><source ref="Transport_fetching_samples"/><target ref="Transport_TRANSIT_ENTER"/>
-			<label kind="synchronisation">dispatch[id]?</label>
+			<label kind="synchronisation" x="355" y="-28">dispatch[id]?</label>
 		</transition>
 		<transition><source ref="Transport_TRANSIT_ENTER"/><target ref="Transport_in_transit"/>
-			<label kind="synchronisation">obs_transit[id]!</label>
+			<label kind="synchronisation" x="610" y="-28">obs_transit[id]!</label>
 		</transition>
 		<transition><source ref="Transport_in_transit"/><target ref="Transport_ATLAB_ENTER"/>
-			<label kind="guard">elapsed_time[id] &gt;= 3</label>
-			<label kind="synchronisation">arrive_lab[id]!</label>
+			<label kind="guard" x="865" y="-48">elapsed_time[id] &gt;= 3</label>
+			<label kind="synchronisation" x="865" y="-30">arrive_lab[id]!</label>
 		</transition>
 		<transition><source ref="Transport_ATLAB_ENTER"/><target ref="Transport_at_lab"/>
-			<label kind="synchronisation">obs_atlab[id]!</label>
+			<label kind="synchronisation" x="1096" y="100">obs_atlab[id]!</label>
 		</transition>
 		<transition><source ref="Transport_at_lab"/><target ref="Transport_idle"/>
-			<label kind="synchronisation">finish_box[id]?</label>
+			<label kind="synchronisation" x="470" y="195">finish_box[id]?</label>
+			<nail x="940" y="220"/>
+			<nail x="140" y="220"/>
 		</transition>
 		<transition><source ref="Transport_at_lab"/><target ref="Transport_idle"/>
-			<label kind="guard">active_box == id</label>
-			<label kind="synchronisation">human_done?</label>
+			<label kind="guard" x="460" y="308">active_box == id</label>
+			<label kind="synchronisation" x="460" y="326">human_done?</label>
+			<nail x="940" y="300"/>
+			<nail x="140" y="300"/>
 		</transition>
 	</template>
 	<template>
@@ -269,390 +282,443 @@ void dequeue() {
     active_box = fila[0];
     can_toggle_presence = true;
 }</declaration>
-		<location id="TrackSystem_idle" x="0" y="0"><name x="-20" y="-30">idle</name>
+		<location id="TrackSystem_idle" x="0" y="0"><name x="-38" y="-10">idle</name>
 		</location>
-		<location id="TrackSystem_collecting_samples" x="120" y="-120"><name x="100" y="-150">collecting_samples</name>
+		<location id="TrackSystem_collecting_samples" x="260" y="-240"><name x="-68" y="-34">collecting_samples</name>
 			<urgent/>
 		</location>
-		<location id="TrackSystem_requesting_delivery" x="240" y="-120"><name x="220" y="-150">requesting_delivery</name>
+		<location id="TrackSystem_requesting_delivery" x="760" y="-240"><name x="-68" y="-34">requesting_delivery</name>
 		</location>
-		<location id="TrackSystem_BAS_ENTER" x="150" y="0"><name x="130" y="-30">BAS_ENTER</name>
+		<location id="TrackSystem_BAS_ENTER" x="360" y="0"><name x="-36" y="-34">BAS_ENTER</name>
 			<committed/>
 		</location>
-		<location id="TrackSystem_box_at_station" x="300" y="0"><name x="280" y="-30">box_at_station</name>
+		<location id="TrackSystem_box_at_station" x="760" y="0"><name x="-52" y="-34">box_at_station</name>
 			<urgent/>
 		</location>
-		<location id="TrackSystem_BUSY_ROBOT" x="200" y="150"><name x="180" y="120">BUSY_ROBOT</name>
+		<location id="TrackSystem_BUSY_ROBOT" x="560" y="210"><name x="-105" y="-8">BUSY_ROBOT</name>
 			<committed/>
 		</location>
-		<location id="TrackSystem_BUSY_HUMAN" x="400" y="150"><name x="380" y="120">BUSY_HUMAN</name>
+		<location id="TrackSystem_BUSY_HUMAN" x="960" y="210"><name x="18" y="-8">BUSY_HUMAN</name>
 			<committed/>
 		</location>
-		<location id="TrackSystem_station_busy" x="300" y="300"><name x="280" y="270">station_busy</name>
+		<location id="TrackSystem_station_busy" x="760" y="420"><name x="-46" y="-34">station_busy</name>
 		</location>
 		<init ref="TrackSystem_idle"/>
 		<transition><source ref="TrackSystem_idle"/><target ref="TrackSystem_collecting_samples"/>
-			<label kind="select">i : box_id_t</label>
-			<label kind="guard">!box_in_pipeline[i]</label>
-			<label kind="assignment">collecting_id = i, box_in_pipeline[i] = true</label>
+			<label kind="select" x="-130" y="-180">i : box_id_t</label>
+			<label kind="guard" x="-130" y="-162">!box_in_pipeline[i]</label>
+			<label kind="assignment" x="-130" y="-144">collecting_id = i, box_in_pipeline[i] = true</label>
 		</transition>
 		<transition><source ref="TrackSystem_idle"/><target ref="TrackSystem_BAS_ENTER"/>
-			<label kind="select">i : box_id_t</label>
-			<label kind="synchronisation">arrive_lab[i]?</label>
-			<label kind="assignment">enqueue(i)</label>
+			<label kind="select" x="90" y="-58">i : box_id_t</label>
+			<label kind="synchronisation" x="90" y="-40">arrive_lab[i]?</label>
+			<label kind="assignment" x="90" y="-22">enqueue(i)</label>
 		</transition>
 		<transition><source ref="TrackSystem_collecting_samples"/><target ref="TrackSystem_requesting_delivery"/>
-			<label kind="synchronisation">req_delivery[collecting_id]!</label>
-			<label kind="assignment">collecting_id = 1</label>
+			<label kind="synchronisation" x="410" y="-315">req_delivery[collecting_id]!</label>
+			<label kind="assignment" x="410" y="-297">collecting_id = 1</label>
+			<nail x="510" y="-270"/>
 		</transition>
 		<transition><source ref="TrackSystem_requesting_delivery"/><target ref="TrackSystem_collecting_samples"/>
-			<label kind="select">i : box_id_t</label>
-			<label kind="guard">!box_in_pipeline[i]</label>
-			<label kind="assignment">collecting_id = i, box_in_pipeline[i] = true</label>
+			<label kind="select" x="370" y="-175">i : box_id_t</label>
+			<label kind="guard" x="370" y="-157">!box_in_pipeline[i]</label>
+			<label kind="assignment" x="370" y="-139">collecting_id = i, box_in_pipeline[i] = true</label>
+			<nail x="510" y="-190"/>
 		</transition>
 		<transition><source ref="TrackSystem_requesting_delivery"/><target ref="TrackSystem_BAS_ENTER"/>
-			<label kind="select">i : box_id_t</label>
-			<label kind="synchronisation">arrive_lab[i]?</label>
-			<label kind="assignment">enqueue(i)</label>
+			<label kind="select" x="430" y="-115">i : box_id_t</label>
+			<label kind="synchronisation" x="430" y="-97">arrive_lab[i]?</label>
+			<label kind="assignment" x="430" y="-79">enqueue(i)</label>
 		</transition>
 		<transition><source ref="TrackSystem_BAS_ENTER"/><target ref="TrackSystem_box_at_station"/>
-			<label kind="synchronisation">obs_bas[active_box]!</label>
+			<label kind="synchronisation" x="495" y="-28">obs_bas[active_box]!</label>
 		</transition>
 		<transition><source ref="TrackSystem_box_at_station"/><target ref="TrackSystem_box_at_station"/>
-			<label kind="select">i : box_id_t</label>
-			<label kind="synchronisation">arrive_lab[i]?</label>
-			<label kind="assignment">enqueue(i)</label>
+			<label kind="select" x="955" y="-35">i : box_id_t</label>
+			<label kind="synchronisation" x="955" y="-17">arrive_lab[i]?</label>
+			<label kind="assignment" x="955" y="1">enqueue(i)</label>
+			<nail x="940" y="-60"/>
+			<nail x="940" y="50"/>
 		</transition>
 		<transition><source ref="TrackSystem_box_at_station"/><target ref="TrackSystem_BUSY_ROBOT"/>
-			<label kind="synchronisation">obs_busy[active_box]!</label>
+			<label kind="synchronisation" x="530" y="85">obs_busy[active_box]!</label>
 		</transition>
 		<transition><source ref="TrackSystem_box_at_station"/><target ref="TrackSystem_BUSY_HUMAN"/>
-			<label kind="guard">human_present</label>
-			<label kind="synchronisation">obs_busy[active_box]!</label>
+			<label kind="guard" x="880" y="85">human_present</label>
+			<label kind="synchronisation" x="880" y="103">obs_busy[active_box]!</label>
 		</transition>
 		<transition><source ref="TrackSystem_BUSY_ROBOT"/><target ref="TrackSystem_station_busy"/>
-			<label kind="synchronisation">pick_up_box!</label>
-			<label kind="assignment">mark_served(active_box)</label>
+			<label kind="synchronisation" x="465" y="305">pick_up_box!</label>
+			<label kind="assignment" x="465" y="323">mark_served(active_box)</label>
 		</transition>
 		<transition><source ref="TrackSystem_BUSY_HUMAN"/><target ref="TrackSystem_station_busy"/>
-			<label kind="synchronisation">human_take!</label>
-			<label kind="assignment">mark_served(active_box)</label>
+			<label kind="synchronisation" x="890" y="305">human_take!</label>
+			<label kind="assignment" x="890" y="323">mark_served(active_box)</label>
 		</transition>
 		<transition><source ref="TrackSystem_station_busy"/><target ref="TrackSystem_station_busy"/>
-			<label kind="select">i : box_id_t</label>
-			<label kind="guard">!box_in_pipeline[i]</label>
-			<label kind="synchronisation">req_delivery[i]!</label>
-			<label kind="assignment">box_in_pipeline[i] = true</label>
+			<label kind="select" x="995" y="385">i : box_id_t</label>
+			<label kind="guard" x="995" y="403">!box_in_pipeline[i]</label>
+			<label kind="synchronisation" x="995" y="421">req_delivery[i]!</label>
+			<label kind="assignment" x="995" y="439">box_in_pipeline[i] = true</label>
+			<nail x="980" y="380"/>
+			<nail x="980" y="460"/>
 		</transition>
 		<transition><source ref="TrackSystem_station_busy"/><target ref="TrackSystem_station_busy"/>
-			<label kind="select">i : box_id_t</label>
-			<label kind="synchronisation">arrive_lab[i]?</label>
-			<label kind="assignment">enqueue(i)</label>
+			<label kind="select" x="705" y="568">i : box_id_t</label>
+			<label kind="synchronisation" x="705" y="586">arrive_lab[i]?</label>
+			<label kind="assignment" x="705" y="604">enqueue(i)</label>
+			<nail x="680" y="560"/>
+			<nail x="840" y="560"/>
 		</transition>
 		<transition><source ref="TrackSystem_station_busy"/><target ref="TrackSystem_idle"/>
-			<label kind="guard">q_size == 1</label>
-			<label kind="synchronisation">release_station?</label>
-			<label kind="assignment">dequeue()</label>
+			<label kind="guard" x="190" y="370">q_size == 1</label>
+			<label kind="synchronisation" x="190" y="388">release_station?</label>
+			<label kind="assignment" x="190" y="406">dequeue()</label>
+			<nail x="0" y="420"/>
 		</transition>
 		<transition><source ref="TrackSystem_station_busy"/><target ref="TrackSystem_idle"/>
-			<label kind="guard">q_size == 1</label>
-			<label kind="synchronisation">human_done?</label>
-			<label kind="assignment">dequeue()</label>
+			<label kind="guard" x="190" y="508">q_size == 1</label>
+			<label kind="synchronisation" x="190" y="526">human_done?</label>
+			<label kind="assignment" x="190" y="544">dequeue()</label>
+			<nail x="640" y="500"/>
+			<nail x="-70" y="500"/>
+			<nail x="-70" y="0"/>
 		</transition>
 		<transition><source ref="TrackSystem_station_busy"/><target ref="TrackSystem_BAS_ENTER"/>
-			<label kind="guard">q_size &gt; 1</label>
-			<label kind="synchronisation">release_station?</label>
-			<label kind="assignment">dequeue()</label>
+			<label kind="guard" x="230" y="215">q_size &gt; 1</label>
+			<label kind="synchronisation" x="230" y="233">release_station?</label>
+			<label kind="assignment" x="230" y="251">dequeue()</label>
+			<nail x="360" y="290"/>
 		</transition>
 		<transition><source ref="TrackSystem_station_busy"/><target ref="TrackSystem_BAS_ENTER"/>
-			<label kind="guard">q_size &gt; 1</label>
-			<label kind="synchronisation">human_done?</label>
-			<label kind="assignment">dequeue()</label>
+			<label kind="guard" x="55" y="145">q_size &gt; 1</label>
+			<label kind="synchronisation" x="55" y="163">human_done?</label>
+			<label kind="assignment" x="55" y="181">dequeue()</label>
+			<nail x="200" y="290"/>
 		</transition>
 	</template>
 	<template>
 		<name>RobotController</name>
 		<declaration></declaration>
-		<location id="RobotController_idle" x="0" y="0"><name x="-20" y="-30">idle</name>
+		<location id="RobotController_idle" x="0" y="0"><name x="-18" y="-34">idle</name>
 		</location>
-		<location id="RobotController_PICKUP_ENTER" x="120" y="0"><name x="100" y="-30">PICKUP_ENTER</name>
+		<location id="RobotController_PICKUP_ENTER" x="240" y="0"><name x="-48" y="-34">PICKUP_ENTER</name>
 			<committed/>
 		</location>
-		<location id="RobotController_pick_up" x="240" y="0"><name x="220" y="-30">pick_up</name>
+		<location id="RobotController_pick_up" x="480" y="0"><name x="-28" y="-34">pick_up</name>
 			<urgent/>
 		</location>
-		<location id="RobotController_UNLOCK_ENTER" x="360" y="0"><name x="340" y="-30">UNLOCK_ENTER</name>
+		<location id="RobotController_UNLOCK_ENTER" x="740" y="0"><name x="-48" y="-34">UNLOCK_ENTER</name>
 			<committed/>
 		</location>
-		<location id="RobotController_unlockingAndLogging" x="480" y="0"><name x="460" y="-30">unlockingAndLogging</name>
-			<label kind="invariant" x="460" y="15">op_clk &lt;= 1</label>
+		<location id="RobotController_unlockingAndLogging" x="1040" y="0"><name x="-70" y="-34">unlockingAndLogging</name>
+			<label kind="invariant" x="-40" y="18">op_clk &lt;= 1</label>
 		</location>
-		<location id="RobotController_scanning_barcodes" x="600" y="150"><name x="580" y="120">scanning_barcodes</name>
-			<label kind="invariant" x="580" y="165">op_clk &lt;= 1</label>
+		<location id="RobotController_scanning_barcodes" x="1040" y="220"><name x="18" y="-18">scanning_barcodes</name>
+			<label kind="invariant" x="18" y="8">op_clk &lt;= 1</label>
 		</location>
-		<location id="RobotController_sorting_by_lifetime" x="480" y="300"><name x="460" y="270">sorting_by_lifetime</name>
-			<label kind="invariant" x="460" y="315">op_clk &lt;= 1</label>
+		<location id="RobotController_sorting_by_lifetime" x="1040" y="440"><name x="-68" y="18">sorting_by_lifetime</name>
+			<label kind="invariant" x="-40" y="38">op_clk &lt;= 1</label>
 		</location>
-		<location id="RobotController_loading_into_analyzer" x="240" y="300"><name x="220" y="270">loading_into_analyzer</name>
-			<label kind="invariant" x="220" y="315">op_clk &lt;= 2</label>
+		<location id="RobotController_loading_into_analyzer" x="560" y="440"><name x="-74" y="-34">loading_into_analyzer</name>
+			<label kind="invariant" x="-40" y="18">op_clk &lt;= 2</label>
 		</location>
-		<location id="RobotController_COMPLETE_ENTER" x="120" y="300"><name x="100" y="270">COMPLETE_ENTER</name>
+		<location id="RobotController_COMPLETE_ENTER" x="240" y="440"><name x="-56" y="-34">COMPLETE_ENTER</name>
 			<committed/>
 		</location>
-		<location id="RobotController_mission_complete" x="0" y="150"><name x="-20" y="120">mission_complete</name>
+		<location id="RobotController_mission_complete" x="0" y="220"><name x="-130" y="-8">mission_complete</name>
 			<committed/>
 		</location>
 		<init ref="RobotController_idle"/>
 		<transition><source ref="RobotController_idle"/><target ref="RobotController_PICKUP_ENTER"/>
-			<label kind="synchronisation">pick_up_box?</label>
+			<label kind="synchronisation" x="65" y="-28">pick_up_box?</label>
 		</transition>
 		<transition><source ref="RobotController_PICKUP_ENTER"/><target ref="RobotController_pick_up"/>
-			<label kind="synchronisation">obs_rc[0]!</label>
+			<label kind="synchronisation" x="320" y="-28">obs_rc[0]!</label>
 		</transition>
 		<transition><source ref="RobotController_pick_up"/><target ref="RobotController_UNLOCK_ENTER"/>
-			<label kind="synchronisation">open_box[active_box]!</label>
-			<label kind="assignment">op_clk = 0</label>
+			<label kind="synchronisation" x="535" y="-44">open_box[active_box]!</label>
+			<label kind="assignment" x="535" y="-26">op_clk = 0</label>
 		</transition>
 		<transition><source ref="RobotController_UNLOCK_ENTER"/><target ref="RobotController_unlockingAndLogging"/>
-			<label kind="synchronisation">obs_rc[1]!</label>
+			<label kind="synchronisation" x="850" y="-28">obs_rc[1]!</label>
 		</transition>
 		<transition><source ref="RobotController_unlockingAndLogging"/><target ref="RobotController_scanning_barcodes"/>
-			<label kind="guard">op_clk &gt;= 1</label>
-			<label kind="synchronisation">obs_rc[2]!</label>
-			<label kind="assignment">op_clk = 0</label>
+			<label kind="guard" x="1058" y="85">op_clk &gt;= 1</label>
+			<label kind="synchronisation" x="1058" y="103">obs_rc[2]!</label>
+			<label kind="assignment" x="1058" y="121">op_clk = 0</label>
 		</transition>
 		<transition><source ref="RobotController_scanning_barcodes"/><target ref="RobotController_sorting_by_lifetime"/>
-			<label kind="guard">op_clk &gt;= 1</label>
-			<label kind="synchronisation">obs_rc[3]!</label>
-			<label kind="assignment">sort_active_box(), op_clk = 0</label>
+			<label kind="guard" x="1058" y="305">op_clk &gt;= 1</label>
+			<label kind="synchronisation" x="1058" y="323">obs_rc[3]!</label>
+			<label kind="assignment" x="1058" y="341">sort_active_box(), op_clk = 0</label>
 		</transition>
 		<transition><source ref="RobotController_sorting_by_lifetime"/><target ref="RobotController_loading_into_analyzer"/>
-			<label kind="guard">op_clk &gt;= 1</label>
-			<label kind="synchronisation">obs_rc[4]!</label>
-			<label kind="assignment">op_clk = 0</label>
+			<label kind="guard" x="745" y="452">op_clk &gt;= 1</label>
+			<label kind="synchronisation" x="745" y="470">obs_rc[4]!</label>
+			<label kind="assignment" x="745" y="488">op_clk = 0</label>
 		</transition>
 		<transition><source ref="RobotController_loading_into_analyzer"/><target ref="RobotController_loading_into_analyzer"/>
-			<label kind="guard">box_rem_qty[active_box] &gt; 0 &amp;&amp; op_clk &gt;= 1</label>
-			<label kind="synchronisation">load_sample[active_box]!</label>
-			<label kind="assignment">op_clk = 0</label>
+			<label kind="guard" x="410" y="568">box_rem_qty[active_box] &gt; 0 &amp;&amp; op_clk &gt;= 1</label>
+			<label kind="synchronisation" x="410" y="586">load_sample[active_box]!</label>
+			<label kind="assignment" x="410" y="604">op_clk = 0</label>
+			<nail x="480" y="560"/>
+			<nail x="640" y="560"/>
 		</transition>
 		<transition><source ref="RobotController_loading_into_analyzer"/><target ref="RobotController_COMPLETE_ENTER"/>
-			<label kind="guard">box_rem_qty[active_box] == 0</label>
-			<label kind="synchronisation">finish_box[active_box]!</label>
+			<label kind="guard" x="295" y="452">box_rem_qty[active_box] == 0</label>
+			<label kind="synchronisation" x="295" y="470">finish_box[active_box]!</label>
 		</transition>
 		<transition><source ref="RobotController_COMPLETE_ENTER"/><target ref="RobotController_mission_complete"/>
-			<label kind="synchronisation">obs_rc[5]!</label>
+			<label kind="synchronisation" x="25" y="330">obs_rc[5]!</label>
 		</transition>
 		<transition><source ref="RobotController_mission_complete"/><target ref="RobotController_idle"/>
-			<label kind="synchronisation">release_station!</label>
+			<label kind="synchronisation" x="-125" y="100">release_station!</label>
 		</transition>
 	</template>
 	<template>
 		<name>HumanOperator</name>
 		<declaration></declaration>
-		<location id="HumanOperator_away" x="0" y="0"><name x="-20" y="-30">away</name>
+		<location id="HumanOperator_away" x="0" y="0"><name x="-18" y="-34">away</name>
 		</location>
-		<location id="HumanOperator_present" x="300" y="0"><name x="280" y="-30">present</name>
+		<location id="HumanOperator_present" x="520" y="0"><name x="-26" y="-34">present</name>
 		</location>
-		<location id="HumanOperator_working" x="300" y="200"><name x="280" y="170">working</name>
-			<label kind="invariant" x="280" y="215">op_clk &lt;= 4</label>
+		<location id="HumanOperator_working" x="520" y="280"><name x="-28" y="18">working</name>
+			<label kind="invariant" x="-40" y="38">op_clk &lt;= 4</label>
 		</location>
 		<init ref="HumanOperator_away"/>
 		<transition><source ref="HumanOperator_away"/><target ref="HumanOperator_present"/>
-			<label kind="guard">can_toggle_presence</label>
-			<label kind="assignment">human_present = true, can_toggle_presence = false</label>
+			<label kind="guard" x="90" y="-125">can_toggle_presence</label>
+			<label kind="assignment" x="90" y="-107">human_present = true, can_toggle_presence = false</label>
+			<nail x="260" y="-80"/>
 		</transition>
 		<transition><source ref="HumanOperator_present"/><target ref="HumanOperator_away"/>
-			<label kind="guard">can_toggle_presence</label>
-			<label kind="assignment">human_present = false, can_toggle_presence = false</label>
+			<label kind="guard" x="90" y="88">can_toggle_presence</label>
+			<label kind="assignment" x="90" y="106">human_present = false, can_toggle_presence = false</label>
+			<nail x="260" y="80"/>
 		</transition>
 		<transition><source ref="HumanOperator_present"/><target ref="HumanOperator_working"/>
-			<label kind="synchronisation">human_take?</label>
-			<label kind="assignment">op_clk = 0</label>
+			<label kind="synchronisation" x="622" y="120">human_take?</label>
+			<label kind="assignment" x="622" y="138">op_clk = 0</label>
+			<nail x="610" y="140"/>
 		</transition>
 		<transition><source ref="HumanOperator_working"/><target ref="HumanOperator_present"/>
-			<label kind="guard">op_clk &gt;= 2</label>
-			<label kind="synchronisation">human_done!</label>
-			<label kind="assignment">op_clk = 0</label>
+			<label kind="guard" x="300" y="115">op_clk &gt;= 2</label>
+			<label kind="synchronisation" x="300" y="133">human_done!</label>
+			<label kind="assignment" x="300" y="151">op_clk = 0</label>
+			<nail x="430" y="140"/>
 		</transition>
 	</template>
 	<template>
 		<name>Obs_REQ01</name>
 		<parameter>const box_id_t id</parameter>
 		<declaration>clock c;</declaration>
-		<location id="Obs_REQ01_INIT" x="0" y="0"><name x="-20" y="-30">INIT</name>
+		<location id="Obs_REQ01_INIT" x="0" y="0"><name x="-18" y="-34">INIT</name>
 		</location>
-		<location id="Obs_REQ01_WAITING" x="200" y="0"><name x="180" y="-30">WAITING</name>
-			<label kind="invariant" x="180" y="15">c &lt;= T_LIFESPAN + 1</label>
+		<location id="Obs_REQ01_WAITING" x="340" y="0"><name x="-28" y="-34">WAITING</name>
+			<label kind="invariant" x="-68" y="18">c &lt;= T_LIFESPAN + 1</label>
 		</location>
-		<location id="Obs_REQ01_CHECK" x="200" y="150"><name x="180" y="120">CHECK</name>
+		<location id="Obs_REQ01_CHECK" x="340" y="220"><name x="18" y="-8">CHECK</name>
 			<committed/>
 		</location>
-		<location id="Obs_REQ01_ERROR" x="400" y="0"><name x="380" y="-30">ERROR</name>
+		<location id="Obs_REQ01_ERROR" x="700" y="0"><name x="-22" y="-34">ERROR</name>
 		</location>
 		<init ref="Obs_REQ01_INIT"/>
 		<transition><source ref="Obs_REQ01_INIT"/><target ref="Obs_REQ01_WAITING"/>
-			<label kind="synchronisation">obs_locked[id]?</label>
-			<label kind="assignment">c = 0</label>
+			<label kind="synchronisation" x="115" y="-44">obs_locked[id]?</label>
+			<label kind="assignment" x="115" y="-26">c = 0</label>
 		</transition>
 		<transition><source ref="Obs_REQ01_WAITING"/><target ref="Obs_REQ01_CHECK"/>
-			<label kind="synchronisation">obs_empty[id]?</label>
+			<label kind="synchronisation" x="356" y="100">obs_empty[id]?</label>
 		</transition>
 		<transition><source ref="Obs_REQ01_CHECK"/><target ref="Obs_REQ01_INIT"/>
-			<label kind="guard">c &lt;= T_LIFESPAN</label>
-			<label kind="assignment">c = 0</label>
+			<label kind="guard" x="65" y="175">c &lt;= T_LIFESPAN</label>
+			<label kind="assignment" x="65" y="193">c = 0</label>
+			<nail x="140" y="220"/>
 		</transition>
 		<transition><source ref="Obs_REQ01_CHECK"/><target ref="Obs_REQ01_ERROR"/>
-			<label kind="guard">c &gt; T_LIFESPAN</label>
+			<label kind="guard" x="510" y="175">c &gt; T_LIFESPAN</label>
+			<nail x="560" y="220"/>
 		</transition>
 		<transition><source ref="Obs_REQ01_WAITING"/><target ref="Obs_REQ01_ERROR"/>
-			<label kind="guard">c &gt; T_LIFESPAN</label>
+			<label kind="guard" x="470" y="-28">c &gt; T_LIFESPAN</label>
 		</transition>
 	</template>
 	<template>
 		<name>Obs_REQ03</name>
 		<parameter>const box_id_t id</parameter>
 		<declaration>bool p = false; // SampleBox(id).locked vale</declaration>
-		<location id="Obs_REQ03_OUT_SCOPE" x="0" y="0"><name x="-20" y="-30">OUT_SCOPE</name>
+		<location id="Obs_REQ03_OUT_SCOPE" x="0" y="0"><name x="-38" y="-34">OUT_SCOPE</name>
 		</location>
-		<location id="Obs_REQ03_IN_SCOPE" x="250" y="0"><name x="230" y="-30">IN_SCOPE</name>
+		<location id="Obs_REQ03_IN_SCOPE" x="420" y="0"><name x="-34" y="-34">IN_SCOPE</name>
 		</location>
-		<location id="Obs_REQ03_ERROR" x="500" y="0"><name x="480" y="-30">ERROR</name>
+		<location id="Obs_REQ03_ERROR" x="820" y="0"><name x="-22" y="-34">ERROR</name>
 		</location>
 		<init ref="Obs_REQ03_OUT_SCOPE"/>
 		<transition><source ref="Obs_REQ03_OUT_SCOPE"/><target ref="Obs_REQ03_OUT_SCOPE"/>
-			<label kind="synchronisation">obs_locked[id]?</label>
-			<label kind="assignment">p = true</label>
+			<label kind="synchronisation" x="-65" y="-145">obs_locked[id]?</label>
+			<label kind="assignment" x="-65" y="-127">p = true</label>
+			<nail x="-90" y="-100"/>
+			<nail x="60" y="-100"/>
 		</transition>
 		<transition><source ref="Obs_REQ03_OUT_SCOPE"/><target ref="Obs_REQ03_OUT_SCOPE"/>
-			<label kind="synchronisation">obs_open[id]?</label>
-			<label kind="assignment">p = false</label>
+			<label kind="synchronisation" x="-65" y="110">obs_open[id]?</label>
+			<label kind="assignment" x="-65" y="128">p = false</label>
+			<nail x="-90" y="100"/>
+			<nail x="60" y="100"/>
 		</transition>
 		<transition><source ref="Obs_REQ03_OUT_SCOPE"/><target ref="Obs_REQ03_IN_SCOPE"/>
-			<label kind="guard">p</label>
-			<label kind="synchronisation">obs_transit[id]?</label>
+			<label kind="guard" x="155" y="-90">p</label>
+			<label kind="synchronisation" x="155" y="-72">obs_transit[id]?</label>
+			<nail x="210" y="-45"/>
 		</transition>
 		<transition><source ref="Obs_REQ03_OUT_SCOPE"/><target ref="Obs_REQ03_ERROR"/>
-			<label kind="guard">!p</label>
-			<label kind="synchronisation">obs_transit[id]?</label>
+			<label kind="guard" x="350" y="-205">!p</label>
+			<label kind="synchronisation" x="350" y="-187">obs_transit[id]?</label>
+			<nail x="410" y="-160"/>
 		</transition>
 		<transition><source ref="Obs_REQ03_IN_SCOPE"/><target ref="Obs_REQ03_IN_SCOPE"/>
-			<label kind="synchronisation">obs_locked[id]?</label>
-			<label kind="assignment">p = true</label>
+			<label kind="synchronisation" x="365" y="110">obs_locked[id]?</label>
+			<label kind="assignment" x="365" y="128">p = true</label>
+			<nail x="360" y="100"/>
+			<nail x="480" y="100"/>
 		</transition>
 		<transition><source ref="Obs_REQ03_IN_SCOPE"/><target ref="Obs_REQ03_ERROR"/>
-			<label kind="synchronisation">obs_open[id]?</label>
+			<label kind="synchronisation" x="575" y="-28">obs_open[id]?</label>
 		</transition>
 		<transition><source ref="Obs_REQ03_IN_SCOPE"/><target ref="Obs_REQ03_OUT_SCOPE"/>
-			<label kind="synchronisation">obs_atlab[id]?</label>
+			<label kind="synchronisation" x="155" y="55">obs_atlab[id]?</label>
+			<nail x="210" y="45"/>
 		</transition>
 	</template>
 	<template>
 		<name>Obs_REQ04</name>
 		<parameter>const box_id_t id</parameter>
 		<declaration></declaration>
-		<location id="Obs_REQ04_INIT" x="0" y="0"><name x="-20" y="-30">INIT</name>
+		<location id="Obs_REQ04_INIT" x="0" y="0"><name x="-18" y="-34">INIT</name>
 		</location>
-		<location id="Obs_REQ04_WAIT_BUSY" x="200" y="0"><name x="180" y="-30">WAIT_BUSY</name>
+		<location id="Obs_REQ04_WAIT_BUSY" x="320" y="0"><name x="-38" y="-34">WAIT_BUSY</name>
 		</location>
-		<location id="Obs_REQ04_WAIT_OPEN" x="400" y="0"><name x="380" y="-30">WAIT_OPEN</name>
+		<location id="Obs_REQ04_WAIT_OPEN" x="640" y="0"><name x="-38" y="-34">WAIT_OPEN</name>
 		</location>
-		<location id="Obs_REQ04_ERROR" x="200" y="150"><name x="180" y="120">ERROR</name>
+		<location id="Obs_REQ04_ERROR" x="320" y="240"><name x="-22" y="18">ERROR</name>
 		</location>
 		<init ref="Obs_REQ04_INIT"/>
 		<transition><source ref="Obs_REQ04_INIT"/><target ref="Obs_REQ04_WAIT_BUSY"/>
-			<label kind="synchronisation">obs_bas[id]?</label>
+			<label kind="synchronisation" x="115" y="-28">obs_bas[id]?</label>
 		</transition>
 		<transition><source ref="Obs_REQ04_INIT"/><target ref="Obs_REQ04_ERROR"/>
-			<label kind="synchronisation">obs_open[id]?</label>
+			<label kind="synchronisation" x="55" y="130">obs_open[id]?</label>
 		</transition>
 		<transition><source ref="Obs_REQ04_WAIT_BUSY"/><target ref="Obs_REQ04_WAIT_OPEN"/>
-			<label kind="synchronisation">obs_busy[id]?</label>
+			<label kind="synchronisation" x="435" y="-28">obs_busy[id]?</label>
 		</transition>
 		<transition><source ref="Obs_REQ04_WAIT_BUSY"/><target ref="Obs_REQ04_ERROR"/>
-			<label kind="synchronisation">obs_open[id]?</label>
+			<label kind="synchronisation" x="336" y="110">obs_open[id]?</label>
 		</transition>
 		<transition><source ref="Obs_REQ04_WAIT_OPEN"/><target ref="Obs_REQ04_INIT"/>
-			<label kind="synchronisation">obs_open[id]?</label>
+			<label kind="synchronisation" x="275" y="-148">obs_open[id]?</label>
+			<nail x="320" y="-120"/>
 		</transition>
 	</template>
 	<template>
 		<name>Obs_REQ05</name>
 		<declaration>int[0, 6] k = 0; // proximo elo esperado da cadeia</declaration>
-		<location id="Obs_REQ05_INIT" x="0" y="0"><name x="-20" y="-30">INIT</name>
+		<location id="Obs_REQ05_INIT" x="0" y="0"><name x="-18" y="-34">INIT</name>
 		</location>
-		<location id="Obs_REQ05_ACTIVE" x="250" y="0"><name x="230" y="-30">ACTIVE</name>
+		<location id="Obs_REQ05_ACTIVE" x="460" y="0"><name x="-24" y="-34">ACTIVE</name>
 		</location>
-		<location id="Obs_REQ05_ERROR" x="500" y="0"><name x="480" y="-30">ERROR</name>
+		<location id="Obs_REQ05_ERROR" x="920" y="0"><name x="-22" y="-34">ERROR</name>
 		</location>
 		<init ref="Obs_REQ05_INIT"/>
 		<transition><source ref="Obs_REQ05_INIT"/><target ref="Obs_REQ05_ACTIVE"/>
-			<label kind="synchronisation">obs_rc[0]?</label>
-			<label kind="assignment">k = 1</label>
+			<label kind="synchronisation" x="180" y="-85">obs_rc[0]?</label>
+			<label kind="assignment" x="180" y="-67">k = 1</label>
+			<nail x="230" y="-40"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_INIT"/><target ref="Obs_REQ05_ERROR"/>
-			<label kind="synchronisation">obs_rc[1]?</label>
+			<label kind="synchronisation" x="425" y="-284">obs_rc[1]?</label>
+			<nail x="460" y="-260"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_INIT"/><target ref="Obs_REQ05_ERROR"/>
-			<label kind="synchronisation">obs_rc[2]?</label>
+			<label kind="synchronisation" x="425" y="-229">obs_rc[2]?</label>
+			<nail x="460" y="-205"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_INIT"/><target ref="Obs_REQ05_ERROR"/>
-			<label kind="synchronisation">obs_rc[3]?</label>
+			<label kind="synchronisation" x="425" y="-174">obs_rc[3]?</label>
+			<nail x="460" y="-150"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_INIT"/><target ref="Obs_REQ05_ERROR"/>
-			<label kind="synchronisation">obs_rc[4]?</label>
+			<label kind="synchronisation" x="425" y="-119">obs_rc[4]?</label>
+			<nail x="460" y="-95"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_INIT"/><target ref="Obs_REQ05_ERROR"/>
-			<label kind="synchronisation">obs_rc[5]?</label>
+			<label kind="synchronisation" x="425" y="-64">obs_rc[5]?</label>
+			<nail x="460" y="-40"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_ACTIVE"/><target ref="Obs_REQ05_ACTIVE"/>
-			<label kind="guard">k == 1</label>
-			<label kind="synchronisation">obs_rc[1]?</label>
-			<label kind="assignment">k = 2</label>
+			<label kind="guard" x="395" y="126">k == 1</label>
+			<label kind="synchronisation" x="395" y="141">obs_rc[1]?</label>
+			<label kind="assignment" x="395" y="156">k = 2</label>
+			<nail x="390" y="120"/>
+			<nail x="530" y="120"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_ACTIVE"/><target ref="Obs_REQ05_ACTIVE"/>
-			<label kind="guard">k == 2</label>
-			<label kind="synchronisation">obs_rc[2]?</label>
-			<label kind="assignment">k = 3</label>
+			<label kind="guard" x="395" y="191">k == 2</label>
+			<label kind="synchronisation" x="395" y="206">obs_rc[2]?</label>
+			<label kind="assignment" x="395" y="221">k = 3</label>
+			<nail x="390" y="185"/>
+			<nail x="530" y="185"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_ACTIVE"/><target ref="Obs_REQ05_ACTIVE"/>
-			<label kind="guard">k == 3</label>
-			<label kind="synchronisation">obs_rc[3]?</label>
-			<label kind="assignment">k = 4</label>
+			<label kind="guard" x="395" y="256">k == 3</label>
+			<label kind="synchronisation" x="395" y="271">obs_rc[3]?</label>
+			<label kind="assignment" x="395" y="286">k = 4</label>
+			<nail x="390" y="250"/>
+			<nail x="530" y="250"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_ACTIVE"/><target ref="Obs_REQ05_ACTIVE"/>
-			<label kind="guard">k == 4</label>
-			<label kind="synchronisation">obs_rc[4]?</label>
-			<label kind="assignment">k = 5</label>
+			<label kind="guard" x="395" y="321">k == 4</label>
+			<label kind="synchronisation" x="395" y="336">obs_rc[4]?</label>
+			<label kind="assignment" x="395" y="351">k = 5</label>
+			<nail x="390" y="315"/>
+			<nail x="530" y="315"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_ACTIVE"/><target ref="Obs_REQ05_INIT"/>
-			<label kind="guard">k == 5</label>
-			<label kind="synchronisation">obs_rc[5]?</label>
-			<label kind="assignment">k = 0</label>
+			<label kind="guard" x="175" y="58">k == 5</label>
+			<label kind="synchronisation" x="175" y="76">obs_rc[5]?</label>
+			<label kind="assignment" x="175" y="94">k = 0</label>
+			<nail x="230" y="50"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_ACTIVE"/><target ref="Obs_REQ05_ERROR"/>
-			<label kind="guard">k != 0</label>
-			<label kind="synchronisation">obs_rc[0]?</label>
+			<label kind="guard" x="650" y="-242">k != 0</label>
+			<label kind="synchronisation" x="650" y="-227">obs_rc[0]?</label>
+			<nail x="690" y="-220"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_ACTIVE"/><target ref="Obs_REQ05_ERROR"/>
-			<label kind="guard">k != 1</label>
-			<label kind="synchronisation">obs_rc[1]?</label>
+			<label kind="guard" x="650" y="-167">k != 1</label>
+			<label kind="synchronisation" x="650" y="-152">obs_rc[1]?</label>
+			<nail x="690" y="-145"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_ACTIVE"/><target ref="Obs_REQ05_ERROR"/>
-			<label kind="guard">k != 2</label>
-			<label kind="synchronisation">obs_rc[2]?</label>
+			<label kind="guard" x="650" y="-92">k != 2</label>
+			<label kind="synchronisation" x="650" y="-77">obs_rc[2]?</label>
+			<nail x="690" y="-70"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_ACTIVE"/><target ref="Obs_REQ05_ERROR"/>
-			<label kind="guard">k != 3</label>
-			<label kind="synchronisation">obs_rc[3]?</label>
+			<label kind="guard" x="650" y="-17">k != 3</label>
+			<label kind="synchronisation" x="650" y="-2">obs_rc[3]?</label>
+			<nail x="690" y="5"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_ACTIVE"/><target ref="Obs_REQ05_ERROR"/>
-			<label kind="guard">k != 4</label>
-			<label kind="synchronisation">obs_rc[4]?</label>
+			<label kind="guard" x="650" y="58">k != 4</label>
+			<label kind="synchronisation" x="650" y="73">obs_rc[4]?</label>
+			<nail x="690" y="80"/>
 		</transition>
 		<transition><source ref="Obs_REQ05_ACTIVE"/><target ref="Obs_REQ05_ERROR"/>
-			<label kind="guard">k != 5</label>
-			<label kind="synchronisation">obs_rc[5]?</label>
+			<label kind="guard" x="650" y="133">k != 5</label>
+			<label kind="synchronisation" x="650" y="148">obs_rc[5]?</label>
+			<nail x="690" y="155"/>
 		</transition>
 	</template>
 	<system>system SampleBox, Transport, TrackSystem, RobotController, HumanOperator, Obs_REQ01, Obs_REQ03, Obs_REQ04, Obs_REQ05;</system>
