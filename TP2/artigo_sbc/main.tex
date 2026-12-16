@@ -122,7 +122,14 @@ Na exploração simbólica do UPPAAL, conjuntos convexos de valorações de rel�
 \section{Cenário Preliminar: O Projeto Antes do Catálogo PSP-UPPAAL}
 \label{sec:antes}
 
-Na concepção preliminar do projeto, o texto do exemplar \texttt{LabSamplesNL} \cite{askarpour2021} foi codificado manualmente em UPPAAL sem gramática padronizada de propriedades nem observadores. Documentar esse modelo de partida permite isolar com precisão os problemas estruturais corrigidos pela refatoração.
+O ponto de partida deste estudo é a especificação em linguagem natural do exemplar \texttt{LabSamplesNL} do repositório RoboMAX \cite{askarpour2021}, transcrita integralmente a seguir:
+
+\begin{quote}
+\small\itshape
+``Lab samples should be transported from patient floors to the laboratory. A nurse responsible for collecting a sample can request a delivery to the laboratory. Each sample before collection is identified with a barcode. The nurse inserts data about the sample in a track system. Samples are transported in secure locked drawers. In the laboratory, the sample can be picked by a robotic arm or laboratory personnel. Only authorized personnel or specific robots in specific locations should be able to open the locked drawers. The robotic arm picks up samples, scans the barcode in each sample, sorts, and loads the samples into the entry-module of the analysis machines. Information about where and when a given sample was picked should be logged securely. The time between sample collection and laboratory delivery should be tracked to be sure that it goes according to laboratory protocols.''
+\end{quote}
+
+Na concepção preliminar do projeto, essa especificação textual foi codificada manualmente em UPPAAL sem gramática padronizada de propriedades nem observadores. Documentar esse modelo de partida permite isolar com precisão os problemas estruturais corrigidos pela refatoração.
 
 \subsection{Consultas CTL \textit{Ad-Hoc} Preliminares}
 \label{subsec:antes_reqs}
@@ -182,12 +189,46 @@ Nessa topologia inicial: (1)~\texttt{SampleBox(id)} fundia o estado físico da m
 \section{Refatoração pelo Catálogo PSP-UPPAAL: Metodologia e Modelo Proposto}
 \label{sec:metodologia}
 
-Para sanar as limitações diagnosticadas, o sistema foi reestruturado em duas fases complementares: \textbf{Fase~1 -- Criação do Modelo Formal ($M$)} (Figura~\ref{fig:method_creation}) e \textbf{Fase~2 -- Verificação Formal do Modelo ($M' \parallel O$)} (Figura~\ref{fig:method_verification}). Todos os modelos XML e scripts de verificação isolada encontram-se publicamente disponíveis no repositório do projeto (\url{https://github.com/andrcfs/tp2-lab-samples}).
+Para sanar as limitações diagnosticadas, os requisitos da missão foram primeiramente formalizados em \textit{Structured English} segundo o catálogo \textbf{PSP-UPPAAL} \cite{vogel2023} e, em seguida, o sistema foi reestruturado em duas fases complementares: \textbf{Fase~1 -- Criação do Modelo Formal ($M$)} (Figura~\ref{fig:method_creation}) e \textbf{Fase~2 -- Verificação Formal do Modelo ($M' \parallel O$)} (Figura~\ref{fig:method_verification}). Todos os modelos XML e scripts de verificação isolada encontram-se publicamente disponíveis no repositório do projeto (\url{https://github.com/andrcfs/tp2-lab-samples}).
 
-\input{figuras/fig_method_creation}
+\subsection{Formalização dos Requisitos em \textit{Structured English} (PSP-UPPAAL)}
+\label{subsec:requisitos_psp}
+
+A partir da especificação explícita do exemplar \texttt{LabSamplesNL} (Seção~\ref{sec:antes}) e das diretrizes clínicas da CLSI GP44-A4 \cite{clsi2010}, os requisitos essenciais da missão foram reescritos em \textit{Structured English} \cite{autili2015} e mapeados pelas rotas da Tabela~3 de \cite{vogel2023}, resultando na Tabela~\ref{tab:psp_reqs} --- apresentada antes da construção do modelo refatorado justamente porque a exigência de referenciar localidades monitoráveis guia o desacoplamento dos cinco autômatos. Para conciliar o requisito temporal ao nível da maleta e ao nível individual de cada tubo sem recorrer a variáveis ocultas, \texttt{REQ-01} divide-se explicitamente em: \textbf{\texttt{REQ-01a}} (\textit{Time-constrained Response Globally}, rota \textit{Observer}, exigindo que toda maleta retorne a \texttt{empty} dentro do SLA máximo da janela STAT $T_{\text{LIFESPAN}} = 30\text{ min}$) e \textbf{\texttt{REQ-01b}} (\textit{Absence Globally}, rota \textit{Formula Only}, exigindo que nenhuma instância alcance o estado monitorável \texttt{SampleBox(id).expired}). Completam a suíte as propriedades estruturais e quantitativas verificadas diretamente em TCTL: \textbf{\texttt{REQ-06}} (ausência de \textit{deadlock}), \textbf{\texttt{FIFO-01}} (ausência de ultrapassagem na fila da estação) e \textbf{\texttt{WCET-01/02}} (limite superior e atingibilidade exata do pior tempo de ciclo).
+
+\begin{table}[htbp]
+\centering
+\caption{Requisitos da missão formalizados segundo a Tabela~3 do catálogo PSP-UPPAAL \cite{vogel2023}.}
+\label{tab:psp_reqs}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.15cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{5.85cm}>{\raggedright\arraybackslash}p{2.55cm}>{\raggedright\arraybackslash}p{1.55cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Requisito Informal} & \textbf{Especificação (\textit{Structured English} / TCTL)} & \textbf{Padrão / Escopo} & \textbf{Rota} \\
+\midrule
+\textbf{REQ-01a} & O ciclo completo da maleta respeita o teto da janela clínica STAT ($30\,$min). & \texttt{Globally, if \{SampleBox(id).locked\} has occurred, then in response \{SampleBox(id).empty\} eventually holds within 30 time units.} & \textit{Time-constrained Response} / \textit{Globally} & \textbf{Observer} (\texttt{Obs\_REQ01}) \\
+\addlinespace[2pt]
+\textbf{REQ-01b} & Nenhum tubo excede seu \textit{lifespan} CLSI individual antes da carga no analisador. & \texttt{Globally, \{SampleBox(id).expired\} never holds.} & \textit{Absence} / \textit{Globally} & \textbf{Formula Only} \\
+\addlinespace[2pt]
+\textbf{REQ-02} & Uma entrega despachada em trânsito resulta na chegada da maleta à estação. & \texttt{Globally, if \{SampleBox(id).locked $\land$ Transport(id).in\_transit\} has occurred, then in response \{TrackSystem.box\_at\_station\} eventually holds.} & \textit{Response} (Qualitativo) / \textit{Globally} & \textbf{Formula Only} (\texttt{-{}-{}>}) \\
+\addlinespace[2pt]
+\textbf{REQ-03} & Durante todo o transporte físico, a maleta permanece trancada. & \texttt{Between \{Transport(id).in\_transit\} and \{Transport(id).at\_lab\}, \{SampleBox(id).locked\} always holds.} & \textit{Universality} / \textit{Between} & \textbf{Observer} (\texttt{Obs\_REQ03}) \\
+\addlinespace[2pt]
+\textbf{REQ-04} & Para cada maleta na estação, ocorre ocupação da estação seguida de abertura da própria maleta. & \texttt{Globally, if \{TrackSystem.box\_at\_station[id]\} has occurred, then in response \{station\_busy[id]\} followed by \{SampleBox(id).open\} eventually holds.} & \textit{Response Chain $1\text{--}N$} / \textit{Globally} & \textbf{Observer} (\texttt{Obs\_REQ04(id)}) \\
+\addlinespace[2pt]
+\textbf{REQ-05} & Ao retirar a maleta, o robô executa em sequência estrita: destrancar/logar, escanear, ordenar, carregar e concluir. & \texttt{Globally, if \{RobotController.pick\_up\} has occurred, then in response \{unlockingAndLogging\} followed by \{scanning\_barcodes\} followed by \{sorting\_by\_lifetime\} followed by \{loading\_into\_analyzer\} followed by \{mission\_complete\} eventually holds.} & \textit{Response Chain $1\text{--}N$} / \textit{Globally} & \textbf{Observer} (\texttt{Obs\_REQ05}) \\
+\addlinespace[2pt]
+\textbf{REQ-06} & Ausência global de bloqueio mútuo ou paralisação. & \texttt{A[] not deadlock} & Invariante estrutural & \textbf{Nativa UPPAAL} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 \subsection{Fase 1: Escopo, Escala Clínica CLSI e Arquitetura de 5 Autômatos ($M$)}
 \label{subsec:fase1_automatos}
+
+\input{figuras/fig_method_creation}
 
 Adota-se a escala física explícita de \textbf{$1\text{ u.t.} = 1\text{ minuto}$}, calibrada segundo a diretriz \textbf{CLSI GP44-A4} \cite{clsi2010}. O escopo do modelo formal $M$ apoia-se em quatro premissas explícitas: (i)~\textbf{pré-coleta clínica:} a punção venosa e a etiquetagem ocorrem na enfermaria antes do despacho; o ciclo logístico inicia-se quando \texttt{TrackSystem} registra um pedido clínico (\texttt{req\_delivery[id]}), levando \texttt{SampleBox(id)} ao estado \texttt{locked} e zerando o relógio contínuo \texttt{elapsed\_time[id] := 0}; (ii)~\textbf{agentes pré-autorizados:} \texttt{RobotController} e \texttt{HumanOperator} operam dentro de célula laboratorial fisicamente segura, eliminando estados e flags de autorização; (iii)~\textbf{registro integrado:} a gravação de auditoria integra a abertura da maleta (\texttt{unlockingAndLogging} e \texttt{working}); e (iv)~\textbf{fluxo de pedidos desacoplado da estação:} diferentemente de arquiteturas bloqueantes, novas solicitações de entrega clínica podem ocorrer a qualquer instante --- inclusive enquanto a estação laboratorial está ocupada (\texttt{station\_busy}) ---, limitadas apenas pelo número total de maletas físicas em circulação (\texttt{NBOXES}).
 
@@ -249,41 +290,12 @@ O modelo refatorado $M$ compõe cinco templates com localidades monitoráveis (F
 \input{figuras/fig_robot}
 \input{figuras/fig_human}
 
-\subsection{Fase 2: Especificação PSP-UPPAAL, Instrumentação $M \to M'$ e Observadores}
+\subsection{Fase 2: Instrumentação $M \to M'$ e Autômatos Observadores}
 \label{subsec:instrumentacao}
 
 \input{figuras/fig_method_verification}
 
-Na Fase~2 (Figura~\ref{fig:method_verification}), os requisitos da missão foram formalizados em \textit{Structured English} \cite{autili2015} e mapeados pelas rotas da Tabela~3 de \cite{vogel2023}, resultando na Tabela~\ref{tab:psp_reqs}. Para conciliar o requisito temporal ao nível da maleta e ao nível individual de cada tubo sem recorrer a variáveis ocultas, \texttt{REQ-01} divide-se explicitamente em: \textbf{\texttt{REQ-01a}} (\textit{Time-constrained Response Globally}, rota \textit{Observer}, exigindo que toda maleta retorne a \texttt{empty} dentro do SLA máximo da janela STAT $T_{\text{LIFESPAN}} = 30\text{ min}$) e \textbf{\texttt{REQ-01b}} (\textit{Absence Globally}, rota \textit{Formula Only}, exigindo que nenhuma instância alcance o estado monitorável \texttt{SampleBox(id).expired}). Completam a suíte as propriedades estruturais e quantitativas verificadas diretamente em TCTL: \textbf{\texttt{REQ-06}} (ausência de \textit{deadlock}), \textbf{\texttt{FIFO-01}} (ausência de ultrapassagem na fila da estação) e \textbf{\texttt{WCET-01/02}} (limite superior e atingibilidade exata do pior tempo de ciclo).
-
-\begin{table}[htbp]
-\centering
-\caption{Requisitos da missão formalizados segundo a Tabela~3 do catálogo PSP-UPPAAL \cite{vogel2023}.}
-\label{tab:psp_reqs}
-\scriptsize
-\setlength{\tabcolsep}{3pt}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.15cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{5.85cm}>{\raggedright\arraybackslash}p{2.55cm}>{\raggedright\arraybackslash}p{1.55cm}@{}}
-\toprule
-\textbf{ID} & \textbf{Requisito Informal} & \textbf{Especificação (\textit{Structured English} / TCTL)} & \textbf{Padrão / Escopo} & \textbf{Rota} \\
-\midrule
-\textbf{REQ-01a} & O ciclo completo da maleta respeita o teto da janela clínica STAT ($30\,$min). & \texttt{Globally, if \{SampleBox(id).locked\} has occurred, then in response \{SampleBox(id).empty\} eventually holds within 30 time units.} & \textit{Time-constrained Response} / \textit{Globally} & \textbf{Observer} (\texttt{Obs\_REQ01}) \\
-\addlinespace[2pt]
-\textbf{REQ-01b} & Nenhum tubo excede seu \textit{lifespan} CLSI individual antes da carga no analisador. & \texttt{Globally, \{SampleBox(id).expired\} never holds.} & \textit{Absence} / \textit{Globally} & \textbf{Formula Only} \\
-\addlinespace[2pt]
-\textbf{REQ-02} & Uma entrega despachada em trânsito resulta na chegada da maleta à estação. & \texttt{Globally, if \{SampleBox(id).locked $\land$ Transport(id).in\_transit\} has occurred, then in response \{TrackSystem.box\_at\_station\} eventually holds.} & \textit{Response} (Qualitativo) / \textit{Globally} & \textbf{Formula Only} (\texttt{-{}-{}>}) \\
-\addlinespace[2pt]
-\textbf{REQ-03} & Durante todo o transporte físico, a maleta permanece trancada. & \texttt{Between \{Transport(id).in\_transit\} and \{Transport(id).at\_lab\}, \{SampleBox(id).locked\} always holds.} & \textit{Universality} / \textit{Between} & \textbf{Observer} (\texttt{Obs\_REQ03}) \\
-\addlinespace[2pt]
-\textbf{REQ-04} & Para cada maleta na estação, ocorre ocupação da estação seguida de abertura da própria maleta. & \texttt{Globally, if \{TrackSystem.box\_at\_station[id]\} has occurred, then in response \{station\_busy[id]\} followed by \{SampleBox(id).open\} eventually holds.} & \textit{Response Chain $1\text{--}N$} / \textit{Globally} & \textbf{Observer} (\texttt{Obs\_REQ04(id)}) \\
-\addlinespace[2pt]
-\textbf{REQ-05} & Ao retirar a maleta, o robô executa em sequência estrita: destrancar/logar, escanear, ordenar, carregar e concluir. & \texttt{Globally, if \{RobotController.pick\_up\} has occurred, then in response \{unlockingAndLogging\} followed by \{scanning\_barcodes\} followed by \{sorting\_by\_lifetime\} followed by \{loading\_into\_analyzer\} followed by \{mission\_complete\} eventually holds.} & \textit{Response Chain $1\text{--}N$} / \textit{Globally} & \textbf{Observer} (\texttt{Obs\_REQ05}) \\
-\addlinespace[2pt]
-\textbf{REQ-06} & Ausência global de bloqueio mútuo ou paralisação. & \texttt{A[] not deadlock} & Invariante estrutural & \textbf{Nativa UPPAAL} \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
+Na Fase~2 (Figura~\ref{fig:method_verification}), as especificações da Tabela~\ref{tab:psp_reqs} são acopladas ao modelo $M$ por meio da instrumentação de canais de observação e dos quatro autômatos observadores da Figura~\ref{fig:observers}.
 
 \input{figuras/fig_observers}
 
